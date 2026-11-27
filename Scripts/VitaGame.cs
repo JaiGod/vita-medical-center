@@ -178,28 +178,62 @@ namespace Vita
             _btns.Add(new KeyValuePair<RectTransform, Action>(rt, act));
         }
 
+        // The main menu board. One dark panel with a header (title, rank), two rows of session cards and a quiet footer row.
+        // Each card is a dark tile with a coloured stripe, a title and one line that says what the session is.
+        Text _menuRank; CanvasGroup _hudGroup; public static bool MenuClean;
+        Text MTxt(Transform parent, string text, Vector2 pos, Vector2 size, int fs, TextAnchor a, Color col)
+        {
+            var t = Label(parent, fs, a, col, Vector2.zero); var rt = (RectTransform)t.transform; rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f); rt.pivot = new Vector2(0.5f, 0.5f); rt.anchoredPosition = pos; rt.sizeDelta = size; t.text = text; return t;
+        }
+        void MCard(Transform parent, string title, string desc, Vector2 pos, Vector2 size, Color accent, Action act)
+        {
+            var go = new GameObject("Btn_" + title); var rt = go.AddComponent<RectTransform>(); rt.SetParent(parent, false); rt.anchoredPosition = pos; rt.sizeDelta = size;
+            var img = go.AddComponent<Image>(); img.color = new Color(0.075f, 0.115f, 0.17f, 1f); var b = go.AddComponent<Button>(); b.targetGraphic = img; b.onClick.AddListener(() => act());
+            var bar = new GameObject("Stripe"); var br = bar.AddComponent<RectTransform>(); br.SetParent(rt, false); br.anchorMin = new Vector2(0, 0); br.anchorMax = new Vector2(0, 1); br.pivot = new Vector2(0, 0.5f); br.anchoredPosition = new Vector2(0, 0); br.sizeDelta = new Vector2(14, -36);
+            var bi = bar.AddComponent<Image>(); bi.color = accent; bi.raycastTarget = false;
+            bool small = desc == null;
+            MTxt(rt, "<b>" + title + "</b>", small ? Vector2.zero : new Vector2(18, 38), new Vector2(size.x - 80, 90), small ? 40 : 48, small ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft, Color.white).horizontalOverflow = HorizontalWrapMode.Overflow;
+            if (!small) MTxt(rt, desc, new Vector2(18, -52), new Vector2(size.x - 80, 90), 31, TextAnchor.UpperLeft, new Color(0.66f, 0.74f, 0.82f));
+            _btns.Add(new KeyValuePair<RectTransform, Action>(rt, act));
+        }
         void BuildMenu()
         {
             var sp = Find("SPAWN_Menu"); var tr = Find("SPAWN_Training"); if (sp == null || tr == null) return;
             var d = tr.position - sp.position; d.y = 0; d.Normalize();
             _menu = WorldCanvas("VITA_Menu", new Vector2(2200, 1400), sp.position + d * 2.6f + Vector3.up * 1.55f, d);
-            var bg = _menu.AddComponent<Image>(); bg.color = new Color(0.02f, 0.05f, 0.09f, 0.94f); bg.raycastTarget = false;
-            var title = Label(_menu.transform, 78, TextAnchor.UpperCenter, Color.white, new Vector2(60, 50));
-            title.text = "<b>VITA MEDICAL CENTER</b>\n<size=50><color=#22ddff>HIGH-SPEED FIRST AID  ·  SIMULATION AND TRAINING CENTER</color></size>\n\n\n<size=48><color=#33ff66>TRAINING MODE</color>   guided, voice coach, no time limit</size>\n\n\n\n\n<size=48><color=#ff5544>CERTIFICATION MODE</color>   one random emergency, timed, no help     <color=#ffbb44>FULL SHIFT</color>   all four, one after another</size>";
-            var green = new Color(0.08f, 0.42f, 0.2f); var red = new Color(0.55f, 0.1f, 0.08f); var blue = new Color(0.12f, 0.24f, 0.5f);
-            Btn(_menu.transform, "BLEEDING", new Vector2(-780, 30), new Vector2(490, 200), green, () => Begin(Mode.Training, Scn.Hemorrhage));
-            Btn(_menu.transform, "ALLERGY", new Vector2(-260, 30), new Vector2(490, 200), green, () => Begin(Mode.Training, Scn.Anaphylaxis));
-            Btn(_menu.transform, "CHOKING", new Vector2(260, 30), new Vector2(490, 200), green, () => Begin(Mode.Training, Scn.Choking));
-            Btn(_menu.transform, "CPR + AED", new Vector2(780, 30), new Vector2(490, 200), green, () => Begin(Mode.Training, Scn.CPR));
-            Btn(_menu.transform, "CERTIFICATION", new Vector2(-700, -400), new Vector2(640, 220), red, () => Begin(Mode.Certification, (Scn)_rng.Next(4)));
-            Btn(_menu.transform, "FULL SHIFT", new Vector2(-20, -400), new Vector2(640, 220), new Color(0.6f, 0.38f, 0.05f), () => StartShift(Mode.Training));
-            Btn(_menu.transform, "ANALYTICS", new Vector2(700, -400), new Vector2(580, 220), blue, GoDebrief);
-            Btn(_menu.transform, "AUTO PLAY", new Vector2(-180, -620), new Vector2(340, 110), new Color(0.3f, 0.2f, 0.5f), StartAuto);
-            Btn(_menu.transform, "SETTINGS", new Vector2(-900, -620), new Vector2(340, 110), new Color(0.2f, 0.24f, 0.3f), VitaSettings.Toggle);
-            Btn(_menu.transform, "HEART ATTACK", new Vector2(-540, -620), new Vector2(340, 110), green, () => { _menu.SetActive(false); VitaDrills.Run(this, 0, () => { if (mode == Mode.Menu && _menu) _menu.SetActive(true); }); });
-            Btn(_menu.transform, "MORE MODULES", new Vector2(180, -620), new Vector2(340, 110), green, () => { _menu.SetActive(false); VitaDrills.Run(this, -1, () => { if (mode == Mode.Menu && _menu) _menu.SetActive(true); }); });
-            Btn(_menu.transform, "MULTIPLAYER", new Vector2(540, -620), new Vector2(340, 110), blue, VitaNet.Toggle);
-            Btn(_menu.transform, "EXIT GAME", new Vector2(900, -620), new Vector2(340, 110), new Color(0.4f, 0.08f, 0.08f), VitaSettings.Exit);
+            var bg = _menu.AddComponent<Image>(); bg.color = new Color(0.025f, 0.045f, 0.075f, 1f); bg.raycastTarget = false;
+            var root = _menu.transform; Color cyan = new Color(0.25f, 0.88f, 1f), grey = new Color(0.62f, 0.7f, 0.78f), green = new Color(0.2f, 0.85f, 0.45f), red = new Color(0.95f, 0.3f, 0.25f), amber = new Color(1f, 0.72f, 0.2f), blue = new Color(0.35f, 0.6f, 1f), flat = new Color(0.35f, 0.42f, 0.5f);
+            // header
+            MTxt(root, "<b>VITA MEDICAL CENTER</b>", new Vector2(-400, 590), new Vector2(1240, 110), 88, TextAnchor.MiddleLeft, Color.white);
+            MTxt(root, "HIGH-SPEED FIRST AID TRAINING", new Vector2(-400, 512), new Vector2(1240, 60), 38, TextAnchor.MiddleLeft, cyan);
+            _menuRank = MTxt(root, "", new Vector2(640, 555), new Vector2(760, 150), 40, TextAnchor.MiddleRight, Color.white);
+            var line = new GameObject("Rule"); var lr = line.AddComponent<RectTransform>(); lr.SetParent(root, false); lr.anchoredPosition = new Vector2(0, 458); lr.sizeDelta = new Vector2(2040, 4); var li = line.AddComponent<Image>(); li.color = new Color(cyan.r, cyan.g, cyan.b, 0.55f); li.raycastTarget = false;
+            // row 1: guided training
+            MTxt(root, "<b><color=#33d977>TRAINING</color></b>    <color=#9fb3c6>A voice coach guides every step. No time limit.</color>", new Vector2(0, 392), new Vector2(2040, 60), 36, TextAnchor.MiddleLeft, Color.white);
+            var cs = new Vector2(486, 250);
+            MCard(root, "BLEEDING", "Stop severe bleeding with pressure and a tourniquet.", new Vector2(-777, 222), cs, green, () => Begin(Mode.Training, Scn.Hemorrhage));
+            MCard(root, "ALLERGY", "Severe allergic reaction. Use the auto-injector.", new Vector2(-259, 222), cs, green, () => Begin(Mode.Training, Scn.Anaphylaxis));
+            MCard(root, "CHOKING", "Back blows and abdominal thrusts.", new Vector2(259, 222), cs, green, () => Begin(Mode.Training, Scn.Choking));
+            MCard(root, "CPR + AED", "Chest compressions and a defibrillator.", new Vector2(777, 222), cs, green, () => Begin(Mode.Training, Scn.CPR));
+            // row 2: tests and decision modules
+            MTxt(root, "<b><color=#ff6a55>CERTIFICATION</color></b>    <color=#9fb3c6>Timed and scored. No coaching.</color>", new Vector2(-518, 42), new Vector2(1004, 60), 36, TextAnchor.MiddleLeft, Color.white);
+            MTxt(root, "<b><color=#5aa0ff>DECISION MODULES</color></b>    <color=#9fb3c6>Four questions each.</color>", new Vector2(518, 42), new Vector2(1004, 60), 36, TextAnchor.MiddleLeft, Color.white);
+            MCard(root, "CERTIFICATION", "One random emergency against the clock.", new Vector2(-777, -128), cs, red, () => Begin(Mode.Certification, (Scn)_rng.Next(4)));
+            MCard(root, "FULL SHIFT", "All four emergencies, one after another.", new Vector2(-259, -128), cs, amber, () => StartShift(Mode.Training));
+            MCard(root, "HEART ATTACK", "Spot the signs and act in the right order.", new Vector2(259, -128), cs, blue, () => { _menu.SetActive(false); VitaDrills.Run(this, 0, () => { if (mode == Mode.Menu && _menu) _menu.SetActive(true); }); });
+            MCard(root, "MORE MODULES", "Stroke, seizure, burns, asthma, low blood sugar.", new Vector2(777, -128), cs, blue, () => { _menu.SetActive(false); VitaDrills.Run(this, -1, () => { if (mode == Mode.Menu && _menu) _menu.SetActive(true); }); });
+            // footer
+            var l2 = new GameObject("Rule2"); var l2r = l2.AddComponent<RectTransform>(); l2r.SetParent(root, false); l2r.anchoredPosition = new Vector2(0, -318); l2r.sizeDelta = new Vector2(2040, 3); var l2i = l2.AddComponent<Image>(); l2i.color = new Color(1, 1, 1, 0.14f); l2i.raycastTarget = false;
+            var fs = new Vector2(384, 116); float fy = -424;
+            MCard(root, "ANALYTICS", null, new Vector2(-828, fy), fs, flat, GoDebrief);
+            MCard(root, "MULTIPLAYER", null, new Vector2(-414, fy), fs, flat, VitaNet.Toggle);
+            MCard(root, "AUTO PLAY", null, new Vector2(0, fy), fs, flat, StartAuto);
+            MCard(root, "SETTINGS", null, new Vector2(414, fy), fs, flat, VitaSettings.Toggle);
+            MCard(root, "EXIT GAME", null, new Vector2(828, fy), fs, new Color(0.8f, 0.25f, 0.22f), VitaSettings.Exit);
+            // people walking the corridor go round the spot where you stand to read the board, never between you and it
+            var ob = new GameObject("MenuKeepClear"); ob.transform.position = _menu.transform.position - d * 1.25f - Vector3.up * 0.55f; ob.transform.rotation = Quaternion.LookRotation(d, Vector3.up);
+            var no = ob.AddComponent<UnityEngine.AI.NavMeshObstacle>(); no.shape = UnityEngine.AI.NavMeshObstacleShape.Box; no.size = new Vector3(2.6f, 2f, 2.6f); no.carving = true;
+            MTxt(root, _vr ? "Point at a card and pull the trigger.   B or left-stick click opens the headset menu." : "Click a card to begin.   Keys 1 to 7 start a session.   Walk away from the board to explore the hospital.", new Vector2(0, -590), new Vector2(2040, 60), 32, TextAnchor.MiddleCenter, grey);
         }
 
         void BuildHud()
@@ -311,7 +345,8 @@ namespace Vita
         void GoMenu()
         {
             mode = Mode.Menu; ResetRun(); _alarm.Stop(); _voice.Stop(); _hintPos = null; VitaFx.Beacon(null);
-            var sp = Find("SPAWN_Menu"); if (sp && _menu) Teleport(sp.position, _menu.transform.position);
+            var sp = Find("SPAWN_Menu");
+            if (sp && _menu) { var to = _menu.transform.position - sp.position; to.y = 0; Teleport(sp.position + (_vr ? Vector3.zero : to.normalized * Mathf.Max(0f, to.magnitude - 1.3f)), _menu.transform.position); }      // on a monitor the board should fill most of the view
             if (_menu) _menu.SetActive(true);
             RefreshDebrief();
         }
@@ -386,7 +421,7 @@ namespace Vita
         public void Award(int pts, string why)
         {
             string r0 = Rank(_xp); _xp += pts; _runScore += pts; PlayerPrefs.SetInt("vita_xp", _xp); VitaWin.OnAward(pts, why, r0 != Rank(_xp) ? Rank(_xp) : null);
-            if (_pop) { _pop.text = string.Format("<color=#ffdd33><b>+{0}</b></color>  {1}{2}", pts, why, _combo > 1 ? "   <color=#33ff66>streak x" + _combo + "</color>" : ""); _popT = 2.2f; }
+            if (_pop && !MenuClean) { _pop.text = string.Format("<color=#ffdd33><b>+{0}</b></color>  {1}{2}", pts, why, _combo > 1 ? "   <color=#33ff66>streak x" + _combo + "</color>" : ""); _popT = 2.2f; }
         }
         // hooks for the systems in VitaPlus.cs
         public static bool IntroOn, Typing; public static bool Busy { get { return IntroOn || Typing || VitaSettings.Open; } }
@@ -433,6 +468,11 @@ namespace Vita
                     if (said == "analytics") { GoDebrief(); return; }
                 }
             }
+            // At the menu board the screen shows the board and nothing else: the map, story panel, hints and banners come back when you walk away.
+            bool clean = false; if (mode == Mode.Menu && _menu && _menu.activeSelf && !_vr && Head != null) { var mv = _menu.transform.position - Head.position; mv.y = 0; clean = mv.magnitude < 3.4f && Vector3.Dot(mv.normalized, Head.forward) > 0.35f; }
+            MenuClean = clean && !VitaNav.PanelOpen;
+            if (_hudCanvas && !_vr) { if (_hudGroup == null) _hudGroup = _hudCanvas.gameObject.AddComponent<CanvasGroup>(); _hudGroup.alpha = IntroOn ? 0f : Mathf.MoveTowards(_hudGroup.alpha, MenuClean ? 0f : 1f, Time.deltaTime * 4f); }
+            if (_menuRank) _menuRank.text = "<b>" + Rank(_xp) + "</b>\n<size=32><color=#9fb3c6>" + _xp.ToString("N0") + " XP</color></size>";
             if (IntroOn) _hud.text = ""; if (Busy) return;
             if (mode == Mode.Menu)
             {

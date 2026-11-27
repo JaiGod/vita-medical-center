@@ -15,6 +15,7 @@ namespace Vita
         Camera _map; RawImage _mini; RectTransform _miniRt; Text _panel, _status; LineRenderer _line; NavMeshPath _path; bool _big; float _next; int _target = -1; Vector3 _dest;
         readonly List<KeyValuePair<string, Vector3>> _places = new List<KeyValuePair<string, Vector3>>(); readonly List<int> _exits = new List<int>();
         VitaPlayer _p; Font _font; public System.Func<float, float, Vector3> Map; public bool TeleportOpen; int _page;
+        RectTransform _you, _pin; Text _where; Vector3 _camPos; float _mapT; public static string MapState = "not built";
 
         public static VitaNav Create(VitaPlayer p, Canvas hud, Font font)
         {
@@ -36,12 +37,27 @@ namespace Vita
             var cg = new GameObject("MapCamera"); _map = cg.AddComponent<Camera>(); _map.orthographic = true; _map.orthographicSize = 16f; _map.nearClipPlane = 0.05f; _map.farClipPlane = 6f; _map.clearFlags = CameraClearFlags.SolidColor; _map.backgroundColor = new Color(0.05f, 0.07f, 0.1f);
             var rt = new RenderTexture(512, 512, 16); _map.targetTexture = rt; _map.depth = -5;
             var mg = new GameObject("MiniMap"); _miniRt = mg.AddComponent<RectTransform>(); _miniRt.SetParent(hud.transform, false); _mini = mg.AddComponent<RawImage>(); _mini.texture = rt; _mini.raycastTarget = false;
-            var dot = new GameObject("You"); var dr = dot.AddComponent<RectTransform>(); dr.SetParent(_miniRt, false); dr.sizeDelta = new Vector2(12, 12); dot.AddComponent<Image>().color = new Color(1f, 0.85f, 0.1f);
+            // The map is drawn north-up and does not spin. A yellow arrow shows where you are and which way you face, a green pin shows the place you are being guided to.
+            var pin = new GameObject("Pin"); _pin = pin.AddComponent<RectTransform>(); _pin.SetParent(_miniRt, false); _pin.sizeDelta = new Vector2(16, 16); var pi = pin.AddComponent<Image>(); pi.color = new Color(0.2f, 1f, 0.45f); pi.raycastTarget = false; pin.SetActive(false);
+            var dot = new GameObject("You"); var dr = dot.AddComponent<RectTransform>(); dr.SetParent(_miniRt, false); dr.sizeDelta = new Vector2(26, 26); var di = dot.AddComponent<Image>(); di.color = new Color(1f, 0.85f, 0.1f); di.sprite = Arrow(); di.raycastTarget = false; _you = dr;
+            var nt = MakeText(_miniRt, 22, TextAnchor.UpperCenter); nt.text = "<b>N</b>"; var nr = (RectTransform)nt.transform; nr.anchorMin = nr.anchorMax = new Vector2(0.5f, 1f); nr.pivot = new Vector2(0.5f, 1f); nr.anchoredPosition = new Vector2(0, -4); nr.sizeDelta = new Vector2(60, 30);
+            _where = MakeText(_miniRt, 22, TextAnchor.UpperCenter); var wr = (RectTransform)_where.transform; wr.anchorMin = wr.anchorMax = new Vector2(0.5f, 0f); wr.pivot = new Vector2(0.5f, 0f); wr.anchoredPosition = new Vector2(0, 4); wr.sizeDelta = new Vector2(420, 30);
             _panel = MakeText(hud.transform, 28, TextAnchor.UpperLeft); var pr = (RectTransform)_panel.transform; pr.anchorMin = pr.anchorMax = new Vector2(0, 1); pr.pivot = new Vector2(0, 1); pr.anchoredPosition = new Vector2(40, -170); pr.sizeDelta = new Vector2(900, 600);
-            _status = MakeText(hud.transform, 28, TextAnchor.UpperCenter); var sr = (RectTransform)_status.transform; sr.anchorMin = sr.anchorMax = new Vector2(0.5f, 1); sr.pivot = new Vector2(0.5f, 1); sr.anchoredPosition = new Vector2(0, -30); sr.sizeDelta = new Vector2(1100, 80);
-            var lg = new GameObject("NavLine"); _line = lg.AddComponent<LineRenderer>(); _line.widthMultiplier = 0.14f; _line.positionCount = 0; _line.numCornerVertices = 4;
+            _status = MakeText(hud.transform, 28, TextAnchor.UpperCenter); var sr = (RectTransform)_status.transform; sr.anchorMin = sr.anchorMax = new Vector2(0.5f, 1); sr.pivot = new Vector2(0.5f, 1); sr.anchoredPosition = new Vector2(0, -84); sr.sizeDelta = new Vector2(1100, 80);
+            var lg = new GameObject("NavLine"); _line = lg.AddComponent<LineRenderer>(); _line.widthMultiplier = 0.2f; _line.positionCount = 0; _line.numCornerVertices = 4;
             var lm = new Material(Shader.Find("Universal Render Pipeline/Unlit")); lm.SetColor("_BaseColor", new Color(0.15f, 1f, 0.4f)); _line.sharedMaterial = lm; _line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             _path = new NavMeshPath(); Layout();
+        }
+
+        static Sprite Arrow()
+        {
+            int n = 48; var tx = new Texture2D(n, n, TextureFormat.RGBA32, false); var px = new Color32[n * n];
+            for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+            {   // a pointed arrowhead with a notch at the back, pointing up
+                float u = (x + 0.5f) / n - 0.5f, v = (y + 0.5f) / n; float half = 0.42f * (1f - v); bool inside = Mathf.Abs(u) < half && v > 0.06f && !(v < 0.28f && Mathf.Abs(u) < 0.42f * (0.28f - v) / 0.28f * 0.75f);
+                px[y * n + x] = inside ? new Color32(255, 255, 255, 255) : new Color32(255, 255, 255, 0);
+            }
+            tx.SetPixels32(px); tx.Apply(); return Sprite.Create(tx, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
         }
 
         public Text MakeText(Transform parent, int size, TextAnchor a)
@@ -56,12 +72,14 @@ namespace Vita
             else { _miniRt.anchorMin = _miniRt.anchorMax = new Vector2(1, 1); _miniRt.pivot = new Vector2(1, 1); _miniRt.anchoredPosition = new Vector2(-30, -30); _miniRt.sizeDelta = new Vector2(280, 280); _map.orthographicSize = 16f; _map.farClipPlane = 6f; }
         }
 
+        public void TestRoute(int i) { if (i >= 0 && i < _places.Count) Go(i); }
         void Go(int i) { _target = i; _dest = _places[i].Value; _next = 0; PanelOpen = false; }
 
         void Update()
         {
-            var kb = Keyboard.current; if (kb == null || _p == null || VitaGame.Busy) return;
-            var pos = VitaCar.Current ? VitaCar.Current.Centre : _p.transform.position;
+            var kb = Keyboard.current; if (kb == null || _p == null) return;
+            var pos = VitaCar.Current ? VitaCar.Current.Centre : _p.transform.position; DrawMap(pos);
+            if (VitaGame.Busy) return;
             if (kb.tabKey.wasPressedThisFrame) { _big = !_big; Layout(); }
             if (kb.nKey.wasPressedThisFrame) { PanelOpen = !PanelOpen; TeleportOpen = false; }
             if (kb.tKey.wasPressedThisFrame) { TeleportOpen = !TeleportOpen; PanelOpen = TeleportOpen; if (!TeleportOpen) PanelOpen = false; }
@@ -92,17 +110,37 @@ namespace Vita
                 _panel.text = sb.ToString();
             }
             else _panel.text = "";
-            // map camera: just under the ceiling indoors, high up for the full map
-            bool inside = Physics.Raycast(pos + Vector3.up * 1.2f, Vector3.up, 6f) && !_big; float yaw = _big ? 0f : _p.cam.transform.eulerAngles.y;
-            _map.transform.position = new Vector3(pos.x, pos.y + (_big ? 55f : inside ? 2.7f : 5.5f), pos.z); _map.transform.rotation = Quaternion.Euler(90f, yaw, 0f);
             if (_target >= 0 && Time.time >= _next)
             {
                 _next = Time.time + 0.4f; var pts = Route(pos, _dest); _line.positionCount = pts.Length; for (int i = 0; i < pts.Length; i++) _line.SetPosition(i, pts[i] + Vector3.up * 0.06f);
                 float len = 0; for (int i = 1; i < pts.Length; i++) len += (pts[i] - pts[i - 1]).magnitude;
                 if (len < 2.5f) { _status.text = "<color=#33ff66>Arrived: " + _places[_target].Key + "</color>"; _target = -1; _line.positionCount = 0; }
-                else _status.text = "<color=#33ff66>&gt; " + _places[_target].Key + string.Format("   {0:0} m</color>", len);
+                else _status.text = "<color=#33ff66>Route to " + _places[_target].Key + string.Format("   {0:0} m</color>   <size=20>[Backspace] clear</size>", len);
             }
             else if (_target < 0 && Time.time > _next + 3f) _status.text = "";
+        }
+
+        // The map camera looks straight down from just under the ceiling indoors (so you see the rooms, not the roof), and from high up for the full map.
+        // It takes a new picture ten times a second instead of every frame, which saves a whole extra render of the scene; the arrow still moves every frame.
+        void DrawMap(Vector3 pos)
+        {
+            bool hidden = VitaGame.IntroOn || VitaGame.MenuClean; _mapT -= Time.unscaledDeltaTime; bool shoot = !hidden && _mapT <= 0f;
+            if (shoot)
+            {
+                _mapT = 0.1f; bool inside = VitaRooms.Inside(pos + Vector3.up) && !_big;
+                if (!_big) { _map.orthographicSize = inside ? 16f : 42f; _map.farClipPlane = inside ? 6f : 70f; }      // outdoors the map pulls back to show buildings, paths and the park
+                _camPos = new Vector3(pos.x, pos.y + (_big ? 55f : inside ? 2.7f : 45f), pos.z); _map.transform.position = _camPos; _map.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                if (_where) { string here = VitaRooms.I != null ? VitaRooms.I.Here : ""; _where.text = here != "" ? here : pos.y > 20f ? "Upper floors" : inside ? "Hospital" : "Outside"; }
+                MapState = "ok, " + (inside ? "indoor" : "outdoor") + " view, " + (_big ? "full map" : "mini map") + ", " + _places.Count + " places, route " + (_target >= 0 ? "to " + _places[_target].Key : "none");
+            }
+            if (_map.enabled != shoot) _map.enabled = shoot;
+            float size = _miniRt.sizeDelta.x, ppm = size / (2f * _map.orthographicSize); float yaw = _p.cam.transform.eulerAngles.y;
+            if (_you) { _you.anchoredPosition = new Vector2(Mathf.Clamp((pos.x - _camPos.x) * ppm, -size * 0.5f, size * 0.5f), Mathf.Clamp((pos.z - _camPos.z) * ppm, -size * 0.5f, size * 0.5f)); _you.localEulerAngles = new Vector3(0, 0, -yaw); }
+            if (_pin)
+            {
+                bool on = _target >= 0; if (_pin.gameObject.activeSelf != on) _pin.gameObject.SetActive(on);
+                if (on) { float lim = size * 0.5f - 10f; var d = new Vector2((_dest.x - _camPos.x) * ppm, (_dest.z - _camPos.z) * ppm); float m = Mathf.Max(Mathf.Abs(d.x), Mathf.Abs(d.y)); if (m > lim) d *= lim / m; _pin.anchoredPosition = d; _pin.localScale = Vector3.one * (1f + 0.25f * Mathf.Sin(Time.unscaledTime * 5f)); }
+            }
         }
 
         Vector3[] Route(Vector3 a, Vector3 b)
@@ -118,6 +156,13 @@ namespace Vita
     // orientation checkpoint; the debrief wall reports how much of the facility the trainee has learned.
     public class VitaRooms : MonoBehaviour
     {
+        public string Here { get { return _cur != null ? _cur.n : ""; } }
+        // Indoors means inside a known room, or under any roof (the atrium is tall, so the check reaches well up).
+        public static bool Inside(Vector3 p)
+        {
+            if (I != null) foreach (var q in I.rooms) if (Mathf.Abs(p.x - q.centre.x) <= q.half.x && Mathf.Abs(p.z - q.centre.z) <= q.half.z && Mathf.Abs(p.y - q.centre.y) < 4f) return true;
+            return Physics.Raycast(p + Vector3.up * 0.3f, Vector3.up, 45f, ~0, QueryTriggerInteraction.Ignore);
+        }
         [System.Serializable] public class Room { public string n, p; public float x0, y0, x1, y1; [System.NonSerialized] public Vector3 centre, half; [System.NonSerialized] public bool seen, done; [System.NonSerialized] public int stage; [System.NonSerialized] public string[] talk; [System.NonSerialized] public int right; [System.NonSerialized] public Text bang; [System.NonSerialized] public string need, job; [System.NonSerialized] public string task; [System.NonSerialized] public Transform marker; [System.NonSerialized] public VitaNPC npc; [System.NonSerialized] public int ti; }
         [System.Serializable] class File { public Room[] rooms; }
         // A spot in the room where a standing person fits: the centre if it is free, otherwise the nearest free point on a grid inside the walls.
@@ -238,7 +283,7 @@ namespace Vita
             {
                 var d = now.marker.position - pos; d.y = 0; bool near = d.magnitude < 2.6f; var kb = Keyboard.current;
                 if (now.done) job = "\n<color=#33ff66>Room complete: person helped and room ready</color>";
-                else if (!near) { job = "\n<color=#ffcc22>" + (now.stage == 0 ? "Someone here needs you: find the  !" : "Room job waiting at the  !") + "</color>"; Talking = false; _dlgBg.gameObject.SetActive(false); }
+                else if (!near) { job = "\n<color=#ffcc22>" + (now.stage == 0 ? "Someone here needs you. Look for the floating ! marker." : "Room job waiting. Look for the ! marker.") + "</color>"; Talking = false; _dlgBg.gameObject.SetActive(false); }
                 else if (now.stage == 0)
                 {
                     // conversation: listen, ask, then choose the right first aid

@@ -91,6 +91,7 @@ namespace Vita
             Row("Sound", VitaSettings.MasterPct + " %", 400, 0, true); Row("Music", VitaSettings.MusicPct + " %", 270, 1, true);
             Row("Graphics quality", VitaQuality.Name, 140, 4, false); Row("Weather", VitaWeather.ModeName, 10, 3, false); Row("Sky", VitaPacks.SkyName, -120, 5, false);
             Row("Multiplayer (same network)", VitaNet.On ? "On" : "Off", -250, 7, false);
+            Row("Hallway lights", VitaLights.LevelName, -380, 8, true);
             Body("\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n<size=32><color=#9fd0ff>Low graphics hides decorative effects for the smoothest picture in the headset.</color></size>", 32, 190);
             Btn("CLOSE", 0, -540, 520, 120, Grey, Close);
         }

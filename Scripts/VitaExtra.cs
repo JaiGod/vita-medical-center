@@ -28,7 +28,7 @@ namespace Vita
         {
             var kb = Keyboard.current; var head = VitaGame.Head; var rooms = VitaRooms.I; if (_root == null) return;
             if (kb != null && kb.jKey.wasPressedThisFrame && !VitaGame.Busy) { _on = !_on; VitaUi.Toast(_on ? "Guide arrow on." : "Guide arrow off.  J: show it again.", 2f); }
-            bool show = _on && head != null && rooms != null && !VitaGame.IntroOn && VitaGame.I != null && !VitaGame.I.Running;
+            bool show = _on && head != null && rooms != null && !VitaGame.IntroOn && VitaGame.I != null && !VitaGame.I.Running && !VitaGame.MenuClean;
             if (show) { _scan -= Time.deltaTime; if (_scan <= 0f) { _scan = 0.5f; _target = null; float best = 1e9f; foreach (var r in rooms.rooms) { if (r.task == null || r.done || r.marker == null) continue; float d = (r.marker.position - head.position).sqrMagnitude; if (d < best) { best = d; _target = r; } } } }
             show &= _target != null; if (_root.gameObject.activeSelf != show) _root.gameObject.SetActive(show); if (!show) return;
             var to = _target.marker.position - head.position; float up = to.y; to.y = 0; var f = head.forward; f.y = 0; float ang = Vector3.SignedAngle(f, to, Vector3.up);
@@ -227,7 +227,7 @@ namespace Vita
                 if (ps == null) continue; int m0; var main = ps.main; if (!_cap0.TryGetValue(ps, out m0)) { string n = ps.transform.root.name; if (n.Contains("Blood") || n.Contains("VITA_Fx") || n.StartsWith("Strike")) continue; m0 = main.maxParticles; _cap0[ps] = m0; }
                 int want = Mathf.Max(8, Mathf.RoundToInt(m0 * c)); if (main.maxParticles != want) main.maxParticles = want;
                 // Low hides decorative particles altogether (measured: about 52 fps with them, 84 without). That is the headset default.
-                var pr = ps.GetComponent<ParticleSystemRenderer>(); if (pr != null) { if (Level == 0) { if (pr.enabled) { pr.enabled = false; _hidden.Add(pr); } } else if (_hidden.Remove(pr)) pr.enabled = true; }
+                var pr = ps.GetComponent<ParticleSystemRenderer>(); if (pr != null && !ps.name.StartsWith("Fountain")) { if (Level == 0) { if (pr.enabled) { pr.enabled = false; _hidden.Add(pr); } } else if (_hidden.Remove(pr)) pr.enabled = true; }
             }
         }
         static void Apply()

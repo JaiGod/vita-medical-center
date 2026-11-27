@@ -21,7 +21,7 @@ namespace Vita
             Try("win", () => VitaWin.Create(g));
             Try("lights", () => VitaLights.Create(g));
             Try("weather", () => VitaWeather.Create(g));
-            Try("lightning", VitaStrike.Create); Try("radio", () => VitaRadio.Create(g)); Try("chatter", VitaChatter.Create); Try("sky", VitaSky.Create); Try("outdoor", VitaOutdoor.Create); Try("traffic", VitaTraffic.Create); Try("season", () => VitaSeason.Create(g)); Try("floors", () => VitaFloors.Create(g)); Try("rec", () => VitaRec.Create()); Try("quality", () => VitaQuality.Create(g)); Try("packs", () => VitaPacks.Create(g));
+            Try("lightning", VitaStrike.Create); Try("quick", () => VitaQuick.Create(g)); Try("radio", () => VitaRadio.Create(g)); Try("chatter", VitaChatter.Create); Try("sky", VitaSky.Create); Try("outdoor", VitaOutdoor.Create); Try("traffic", VitaTraffic.Create); Try("season", () => VitaSeason.Create(g)); Try("floors", () => VitaFloors.Create(g)); Try("rec", () => VitaRec.Create()); Try("quality", () => VitaQuality.Create(g)); Try("packs", () => VitaPacks.Create(g));
             Try("voices", () => VitaVoices.Create(g));
             Try("boards", () => VitaBoards.Create(g));
             if (!g.IsVr)
@@ -446,6 +446,7 @@ namespace Vita
             yield return Card(c, 2.6f, g7, e => { float k = Mathf.Clamp01(e / 0.45f); float back = 1f + 2.2f * Mathf.Pow(k - 1f, 3f) + 1.2f * Mathf.Pow(k - 1f, 2f); w1.transform.localScale = Vector3.one * (0.6f + 0.4f * back); glow.color = new Color(gold.r, gold.g, gold.b, 0f); });
 
             // fade to the hospital
+            if (g.CurMode == Mode.Menu) g.ToMenu();      // fade in looking straight at the menu board, never at a wall or door
             bedTarget = 0f; float fd = c.skip ? 0.4f : 0.9f; bool was = c.skip; c.skip = true;
             for (float e = 0; e < fd; e += Mathf.Min(Time.deltaTime, 0.05f)) { bg.color = new Color(0, 0, 0, 1f - e / fd); glow.color = new Color(glow.color.r, glow.color.g, glow.color.b, glow.color.a * 0.9f); bed.volume = Mathf.MoveTowards(bed.volume, 0f, Time.deltaTime * 1.4f); c.tick(); yield return null; }
             UnityEngine.Object.Destroy(go); VitaGame.IntroOn = false;
@@ -489,7 +490,7 @@ namespace Vita
         public static void OnAward(int pts, string why, string newRank)
         {
             if (_i == null) return; _i._pulse = 1f; _i._gain = _i._gainT > 0 ? _i._gain + pts : pts; _i._gainT = 2.2f; VitaSfx.Win();
-            if (VitaUi.Top != null)
+            if (VitaUi.Top != null && !VitaGame.MenuClean && !VitaGame.IntroOn)
             {
                 var t = VitaUi.Txt(VitaUi.Top.transform, new Vector2(UnityEngine.Random.Range(-60f, 60f), 40), new Vector2(400, 80), 54, new Color(0.3f, 1f, 0.5f), TextAnchor.MiddleCenter, true); t.text = "+" + pts; VitaUi.Shadow(t);
                 _i._fly.Add(new Fly { t = t, from = t.rectTransform.anchoredPosition });
@@ -524,7 +525,7 @@ namespace Vita
             {
                 int xp = Mathf.RoundToInt(_shown), k = 0; while (k < Steps.Length - 1 && xp >= Steps[k + 1]) k++;
                 float f = k >= Steps.Length - 1 ? 1f : (xp - Steps[k]) / (float)(Steps[k + 1] - Steps[k]); _bar.rectTransform.sizeDelta = new Vector2(360f * Mathf.Clamp01(f), 8f); _bar.color = Color.Lerp(new Color(0.3f, 1f, 0.55f), Color.white, _pulse);
-                bool show = !VitaGame.IntroOn; if (_barBg.gameObject.activeSelf != show) _barBg.gameObject.SetActive(show);
+                bool show = !VitaGame.IntroOn && !VitaGame.MenuClean; if (_xpBox && _xpBox.gameObject.activeSelf != show) _xpBox.gameObject.SetActive(show); if (_barBg.gameObject.activeSelf != show) _barBg.gameObject.SetActive(show);
             }
             if (_edge) { var c = _edge.color; c.a = Mathf.MoveTowards(c.a, 0f, dt * 0.35f); _edge.color = c; }
             if (_banner && _bannerT > 0) { _bannerT -= dt; var c = _banner.color; c.a = Mathf.Clamp01(_bannerT / 0.6f); _banner.color = c; _banner.transform.localScale = Vector3.one * (1f + 0.25f * Mathf.Clamp01((_bannerT - 2.7f) / 0.3f)); }
@@ -548,7 +549,7 @@ namespace Vita
     {
         public static bool Open, Effects = true; static VitaSettings _i; VitaGame _g; RectTransform _bSet, _bExit, _panel; Text _body, _exitT; int _sel; float _exitArm; GameObject _vrPanel; Text _vrText;
         static float _master = 0.9f, _music = 1f, _look = 1f;
-        static readonly string[] Rows = { "Master volume", "Music", "Look speed", "Weather", "Graphics", "Sky", "Camera", "LAN multiplayer", "Close" };
+        static readonly string[] Rows = { "Master volume", "Music", "Look speed", "Weather", "Graphics", "Sky", "Camera", "LAN multiplayer", "Hallway lights", "Light colour", "Close" };
 
         public static void Create(VitaGame g)
         {
@@ -558,10 +559,10 @@ namespace Vita
             var ht = hud.Find("Text") as RectTransform; if (ht) { ht.offsetMin = new Vector2(40, 100); var htx = ht.GetComponent<Text>(); if (htx) htx.fontSize = 24; }     // make room for the corner buttons
             _i._bSet = Button(hud, "SETTINGS  [O]", new Vector2(0, 0), new Vector2(30, 26), new Color(0.10f, 0.14f, 0.20f, 0.92f), out _);
             _i._bExit = Button(hud, "EXIT  [F10]", new Vector2(1, 0), new Vector2(-30, 26), new Color(0.36f, 0.07f, 0.07f, 0.92f), out _i._exitT);
-            var p = VitaUi.Img(VitaUi.Top ? VitaUi.Top.transform : hud, Vector2.zero, new Vector2(760, 560), new Color(0.02f, 0.05f, 0.09f, 0.95f)); _i._panel = p.rectTransform; p.raycastTarget = false;
-            VitaUi.Txt(p.transform, new Vector2(0, 232), new Vector2(700, 60), 40, Color.white, TextAnchor.MiddleCenter, true).text = "SETTINGS";
-            _i._body = VitaUi.Txt(p.transform, new Vector2(0, -30), new Vector2(660, 440), 30, Color.white, TextAnchor.UpperLeft);
-            VitaUi.Txt(p.transform, new Vector2(0, -248), new Vector2(700, 40), 20, new Color(0.62f, 0.7f, 0.78f)).text = "Arrows or W A S D: choose and change.   Click a row: left lowers, right raises.   O or Esc: close.";
+            var p = VitaUi.Img(VitaUi.Top ? VitaUi.Top.transform : hud, Vector2.zero, new Vector2(760, 690), new Color(0.02f, 0.05f, 0.09f, 0.95f)); _i._panel = p.rectTransform; p.raycastTarget = false;
+            VitaUi.Txt(p.transform, new Vector2(0, 298), new Vector2(700, 60), 40, Color.white, TextAnchor.MiddleCenter, true).text = "SETTINGS";
+            _i._body = VitaUi.Txt(p.transform, new Vector2(0, -30), new Vector2(660, 570), 30, Color.white, TextAnchor.UpperLeft);
+            VitaUi.Txt(p.transform, new Vector2(0, -318), new Vector2(700, 40), 20, new Color(0.62f, 0.7f, 0.78f)).text = "Arrows or W A S D: choose and change.   Click a row: left lowers, right raises.   O or Esc: close.";
             _i._panel.gameObject.SetActive(false);
         }
         static RectTransform Button(Transform hud, string label, Vector2 anchor, Vector2 pos, Color col, out Text text)
@@ -600,12 +601,14 @@ namespace Vita
                 case 5: VitaPacks.CycleSky(dir); break;
                 case 6: VitaView.TogglePov(); break;
                 case 7: VitaNet.Toggle(); break;
-                case 8: Toggle(); return;
+                case 8: VitaLights.Step(dir); break;
+                case 9: VitaLights.StepTone(dir); break;
+                case 10: Toggle(); return;
             }
             Apply(); VitaSfx.Play2D("tick", 0.5f);
         }
         static string Bar(float v, float max) { int n = Mathf.RoundToInt(10f * v / max); return "<color=#40e0ff>" + new string('|', n) + "</color><color=#445566>" + new string('|', 10 - n) + "</color>  " + Mathf.RoundToInt(v * 100f) + " %"; }
-        static string Value(int r) { return r == 0 ? Bar(_master, 1f) : r == 1 ? Bar(_music, 1.5f) : r == 2 ? Bar(_look, 2.5f) : r == 3 ? VitaWeather.ModeName : r == 4 ? VitaQuality.Name : r == 5 ? VitaPacks.SkyName : r == 6 ? (VitaView.Third ? "Third person" : "First person") : r == 7 ? (VitaNet.On ? "On  (" + VitaNet.Peers + " others)" : "Off") : ""; }
+        static string Value(int r) { return r == 0 ? Bar(_master, 1f) : r == 1 ? Bar(_music, 1.5f) : r == 2 ? Bar(_look, 2.5f) : r == 3 ? VitaWeather.ModeName : r == 4 ? VitaQuality.Name : r == 5 ? VitaPacks.SkyName : r == 6 ? (VitaView.Third ? "Third person" : "First person") : r == 7 ? (VitaNet.On ? "On  (" + VitaNet.Peers + " others)" : "Off") : r == 8 ? VitaLights.LevelName : r == 9 ? VitaLights.ToneName : ""; }
 
         // headset version: one big, simple board that opens in front of your face (B button) and is drawn on top of walls, so it can never be hidden
         bool _bPrev;
@@ -649,7 +652,7 @@ namespace Vita
                 if (_bExit && RectTransformUtility.RectangleContainsScreenPoint(_bExit, m, null)) { VitaButtonFx.Pulse(_bExit.gameObject); Exit(); return; }
                 if (Open && _body)
                 {   // click a row: left half lowers, right half raises
-                    Vector2 lp; if (RectTransformUtility.ScreenPointToLocalPointInRectangle(_body.rectTransform, m, null, out lp)) { int row = Mathf.FloorToInt((220f - lp.y) / 55f); if (row >= 0 && row < Rows.Length && Mathf.Abs(lp.x) < 330f) { _sel = row; Change(row, lp.x < 0 ? -1 : 1); } }
+                    Vector2 lp; if (RectTransformUtility.ScreenPointToLocalPointInRectangle(_body.rectTransform, m, null, out lp)) { int row = Mathf.FloorToInt((285f - lp.y) / 52f); if (row >= 0 && row < Rows.Length && Mathf.Abs(lp.x) < 330f) { _sel = row; Change(row, lp.x < 0 ? -1 : 1); } }
                 }
             }
             if (!Open) return;
@@ -664,15 +667,57 @@ namespace Vita
 
     // ------------------------------------------------------------------------------------------------------------------
     // Light that reacts: a quick flash with every particle burst, and a status lamp over the patient that follows their condition.
+    // The building's lighting control. It owns every ceiling light in the corridors and rooms (the panel lights made by the builder and the
+    // upper-floor lights) together with the glowing ceiling panels, and fades them as one system:
+    //   brightness  Off, Night, Dim, Normal, Bright      (, and . keys, Settings, headset menu)
+    //   colour      Warm, Neutral, Cool
+    // Switching on from Off flickers for a moment the way fluorescent tubes do. With the lights off the emergency strips keep a faint glow so nobody walks blind.
+    // The hallway also dims by itself while you stand at the menu board. It still runs the flash and status lamps used during an emergency.
     public class VitaLights : MonoBehaviour
     {
         static VitaLights _i; VitaGame _g; readonly List<Light> _flash = new List<Light>(); int _next; Light _status;
+        class L { public Light l; public float i0; public Color c0; }
+        class M { public Material m; public Color e0; }
+        readonly List<L> _lights = new List<L>(); readonly List<M> _mats = new List<M>(); float _cur = 1f, _applied = -1f, _flick, _amb = 1f, _inT; bool _inside; int _appliedTone = -1;
+        public static int Level = 3, Tone = 1; public static float Amb = 1f;
+        static readonly float[] Mul = { 0f, 0.22f, 0.5f, 1f, 1.45f }; static readonly string[] Names = { "Off", "Night", "Dim", "Normal", "Bright" }, Tones = { "Warm", "Neutral", "Cool" };
+        static readonly Color[] Tint = { new Color(1f, 0.86f, 0.68f), Color.white, new Color(0.82f, 0.92f, 1f) };
+        public static string LevelName { get { return Names[Mathf.Clamp(Level, 0, 4)]; } }
+        public static string ToneName { get { return Tones[Mathf.Clamp(Tone, 0, 2)]; } }
+        public static int Count { get { return _i == null ? 0 : _i._lights.Count; } }
+        public static int PanelCount { get { return _i == null ? 0 : _i._mats.Count; } }
+        public static float Current { get { return _i == null ? 1f : _i._cur; } }
 
         public static void Create(VitaGame g)
         {
-            _i = new GameObject("VITA_Lights").AddComponent<VitaLights>(); _i._g = g;
+            _i = new GameObject("VITA_Lights").AddComponent<VitaLights>(); _i._g = g; Level = PlayerPrefs.GetInt("vita_lights", 3); Tone = PlayerPrefs.GetInt("vita_tone", 1); Amb = 1f; _i._cur = Mul[Mathf.Clamp(Level, 0, 4)];
             for (int k = 0; k < 4; k++) _i._flash.Add(Make("Flash" + k, 4.5f)); _i._status = Make("StatusLamp", 5.5f);
+            _i.StartCoroutine(_i.Collect());
         }
+        // Finds the ceiling lights and the glowing panel materials once the building has finished setting itself up.
+        IEnumerator Collect()
+        {
+            yield return new WaitForSeconds(1.5f);
+            var root = GameObject.Find("PanelLights"); if (root) foreach (var l in root.GetComponentsInChildren<Light>(true)) Add(l);
+            var seen = new HashSet<Material>(); int n = 0;
+            foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                if (++n % 500 == 0) yield return null;
+                foreach (var m in r.sharedMaterials) if (m != null && !seen.Contains(m) && (m.name.Contains("Light_Panel") || m.name.Contains("Lit_Ceiling")) && m.HasProperty("_EmissionColor")) { seen.Add(m); AddMat(m); }
+            }
+            _applied = -1f;
+        }
+        public static void Add(Light l) { if (_i == null || l == null) return; foreach (var x in _i._lights) if (x.l == l) return; _i._lights.Add(new L { l = l, i0 = l.intensity, c0 = l.color }); _i._applied = -1f; }
+        public static void AddMat(Material m) { if (_i == null || m == null || !m.HasProperty("_EmissionColor")) return; foreach (var x in _i._mats) if (x.m == m) return; _i._mats.Add(new M { m = m, e0 = m.GetColor("_EmissionColor") }); _i._applied = -1f; }
+        public static void Set(int level, bool quiet = false)
+        {
+            level = Mathf.Clamp(level, 0, 4); if (_i != null && Level == 0 && level > 0) _i._flick = 0.7f; Level = level; PlayerPrefs.SetInt("vita_lights", Level);
+            if (!quiet) { VitaUi.Toast("<color=#ffe9a8><b>Hallway lights: " + LevelName + "</b></color>   , dimmer   . brighter", 2.5f); VitaSfx.Play2D("tick", 0.6f); }
+        }
+        public static void Step(int dir) { Set(Mathf.Clamp(Level + (dir < 0 ? -1 : 1), 0, 4)); }
+        public static void StepTone(int dir) { Tone = (Tone + (dir < 0 ? 2 : 1)) % 3; PlayerPrefs.SetInt("vita_tone", Tone); VitaUi.Toast("<color=#ffe9a8><b>Light colour: " + ToneName + "</b></color>", 2.5f); }
+        void OnDestroy() { foreach (var x in _mats) if (x.m) x.m.SetColor("_EmissionColor", x.e0); }      // shared materials are put back the way the project had them
+
         static Light Make(string n, float range)
         {
             var go = new GameObject(n); go.transform.SetParent(_i.transform, false); var l = go.AddComponent<Light>(); l.type = LightType.Point; l.range = range; l.intensity = 0f; l.shadows = LightShadows.None; l.enabled = false; return l;
@@ -681,9 +726,26 @@ namespace Vita
         {
             if (_i == null || n < 12 || !VitaSettings.Effects) return; var l = _i._flash[_i._next]; _i._next = (_i._next + 1) % _i._flash.Count; l.transform.position = p; l.color = c; l.intensity = Mathf.Clamp(n / 14f, 1.5f, 7f); l.enabled = true;
         }
+        void Building(float dt)
+        {
+            var kb = Keyboard.current;
+            if (kb != null && !VitaGame.Busy && !VitaTour.Running && !_g.IsVr) { if (kb.commaKey.wasPressedThisFrame) Step(-1); if (kb.periodKey.wasPressedThisFrame) Step(1); }
+            float want = Mul[Mathf.Clamp(Level, 0, 4)]; if (VitaGame.MenuClean) want = Mathf.Min(want, 0.3f);      // the hallway dims behind the menu board
+            _cur = Mathf.MoveTowards(_cur, want, dt * 1.6f); float show = _cur;
+            if (_flick > 0f) { _flick -= dt; show = _cur * (Mathf.PerlinNoise(Time.time * 38f, 0.3f) > 0.45f ? 1f : 0.15f); }
+            if (Mathf.Abs(show - _applied) > 0.004f || Tone != _appliedTone)
+            {
+                _applied = show; _appliedTone = Tone; var tint = Tint[Mathf.Clamp(Tone, 0, 2)]; float glow = Mathf.Lerp(0.04f, 1f, Mathf.Clamp01(show)) * Mathf.Max(1f, show);
+                foreach (var x in _lights) if (x.l) { x.l.intensity = x.i0 * show; x.l.color = x.c0 * tint; bool on = show > 0.01f; if (x.l.enabled != on) x.l.enabled = on; }
+                foreach (var x in _mats) if (x.m) x.m.SetColor("_EmissionColor", x.e0 * tint * glow);
+            }
+            // the room's fill light follows the ceiling lights, but only indoors: daylight outside is not on the dimmer
+            _inT -= dt; if (_inT <= 0f && VitaGame.Head != null) { _inT = 0.3f; _inside = VitaRooms.Inside(VitaGame.Head.position); }
+            _amb = Mathf.MoveTowards(_amb, _inside ? Mathf.Lerp(0.14f, 1f, Mathf.Clamp01(_cur)) * Mathf.Max(1f, 0.8f + 0.2f * _cur) : 1f, dt * 1.2f); Amb = _amb;
+        }
         void Update()
         {
-            float dt = Time.deltaTime;
+            float dt = Time.deltaTime; Building(dt);
             foreach (var l in _flash) if (l.enabled) { l.intensity = Mathf.MoveTowards(l.intensity, 0f, dt * 14f); if (l.intensity <= 0f) l.enabled = false; }
             var root = _g ? _g.StationRoot : null; bool on = root != null && _g.Running && (_g.CurMode == Mode.Training || _g.CurMode == Mode.Certification);
             if (!on) { _status.intensity = Mathf.MoveTowards(_status.intensity, 0f, dt * 4f); if (_status.intensity <= 0f) _status.enabled = false; return; }

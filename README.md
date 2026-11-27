@@ -35,9 +35,11 @@ An elevator connects the levels: stand on the glowing pad, or pick a floor on th
 
 ## Controls
 
-**Desktop:** WASD to move, mouse to look, click to use. `O` settings, `F3` performance panel, `F6` multiplayer, `Page Up` / `Page Down` at an elevator.
+**Desktop:** WASD to move, mouse to look, click to use. `O` settings, `N` directions, `Tab` full map, `,` and `.` dim or brighten the hallway lights, `F3` performance panel, `F6` multiplayer, `Page Up` / `Page Down` at an elevator.
 
-**Headset:** thumbstick to move, trigger to use, `B` for the settings board.
+**Headset:** thumbstick to move, trigger to use, `B` or left-stick click for the headset menu (info, teleport, settings, help).
+
+**Lighting:** hallway lights have five levels (Off, Night, Dim, Normal, Bright) and three colours (Warm, Neutral, Cool), set from Settings. They also dim behind the main menu.
 
 **Multiplayer:** LAN only. Players on the same network who press MULTIPLAYER on the main menu see each other.
 

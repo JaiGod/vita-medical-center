@@ -261,7 +261,7 @@ namespace Vita
 
             float fl = _flashOn ? 1f : 0f;
             if (_sun) { _sun.intensity = _sun0 * (_p.sun + fl * 2.5f); _sun.color = Color.Lerp(new Color(0.72f, 0.78f, 0.9f), _sunCol0, Mathf.Clamp01(_p.sun)); }
-            float am = _p.amb + fl * 0.9f; RenderSettings.ambientSkyColor = _aSky * am; RenderSettings.ambientEquatorColor = _aEq * am; RenderSettings.ambientGroundColor = _aGr * am;
+            float am = (_p.amb + fl * 0.9f) * VitaLights.Amb; RenderSettings.ambientSkyColor = _aSky * am; RenderSettings.ambientEquatorColor = _aEq * am; RenderSettings.ambientGroundColor = _aGr * am;
             RenderSettings.fogDensity = _p.fog; RenderSettings.fogColor = _p.fogCol * (1f + fl * 0.6f);
             if (_sky) { if (_sky.HasProperty("_Exposure")) _sky.SetFloat("_Exposure", (_sky == _skyBase ? _p.exp : Mathf.Clamp(_p.exp, 0.25f, 1.15f)) + fl * 1.2f); if (_sky.HasProperty("_AtmosphereThickness")) _sky.SetFloat("_AtmosphereThickness", _p.atm); if (_sky.HasProperty("_SkyTint")) _sky.SetColor("_SkyTint", _p.tint); }
 
@@ -274,7 +274,7 @@ namespace Vita
             var vel = _rain.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World; vel.x = _p.wind * 5f; vel.y = 0f; vel.z = _p.wind * 1.5f;
             _rainA.volume = Mathf.MoveTowards(_rainA.volume, Snowy ? 0f : _p.rain * (_indoor ? 0.32f : 0.8f), Time.deltaTime * 0.6f); _lpf.cutoffFrequency = Mathf.MoveTowards(_lpf.cutoffFrequency, _indoor ? 900f : 22000f, Time.deltaTime * 30000f);
             _windA.volume = Mathf.MoveTowards(_windA.volume, _p.wind * (_indoor ? 0.10f : 0.5f), Time.deltaTime * 0.4f);
-            if (_hud) _hud.text = VitaGame.IntroOn ? "" : Line;
+            if (_hud) _hud.text = VitaGame.IntroOn || VitaGame.MenuClean ? "" : Line;
         }
     }
 
@@ -711,7 +711,7 @@ namespace Vita
         public static void Greet(Vector3 at, int seed)
         {
             if (_i == null || _i._greets.Count == 0 || Time.time < _i._greetCool || VitaGame.IntroOn || (VitaGame.I && VitaGame.I.Running)) return; _i._greetCool = Time.time + 9f;
-            if (_i._g == null) _i._g = _i.Src("G"); int k = Mathf.Abs(seed + (int)(Time.time * 0.1f)) % _i._greets.Count; _i._g.transform.position = at; _i._g.clip = _i._greets[k]; _i._g.Play(); VitaUi.Toast("<color=#ffdd66>Passer-by:</color>  " + GreetSubs[k % GreetSubs.Length], 3f);
+            if (VitaGame.MenuClean) return; if (_i._g == null) _i._g = _i.Src("G"); int k = Mathf.Abs(seed + (int)(Time.time * 0.1f)) % _i._greets.Count; _i._g.transform.position = at; _i._g.clip = _i._greets[k]; _i._g.Play(); VitaUi.Toast("<color=#ffdd66>Passer-by:</color>  " + GreetSubs[k % GreetSubs.Length], 3f);
         }
         public static void Create() { _i = new GameObject("VITA_Chatter").AddComponent<VitaChatter>(); _i._a = _i.Src("A"); _i._b = _i.Src("B"); for (int k = 0; k < 6; k++) { var x = Resources.Load<AudioClip>("Voice/chat_" + k + "_a"); var y = Resources.Load<AudioClip>("Voice/chat_" + k + "_b"); if (x && y) _i._pairs.Add(new[] { x, y }); } for (int k = 0; k < 6; k++) { var gc = Resources.Load<AudioClip>("Voice/greet_" + k); if (gc) _i._greets.Add(gc); } _i.StartCoroutine(_i.Run()); }
         AudioSource Src(string n)
@@ -829,6 +829,18 @@ namespace Vita
         }
     }
 
+    // Makes fountain jets breathe: each jet's launch speed swells and eases on its own slow rhythm, so the water rises and falls instead of holding one shape.
+    public class VitaFountainPulse : MonoBehaviour
+    {
+        struct J { public ParticleSystem ps; public float speed, amp, rate, phase; }
+        readonly List<J> _j = new List<J>();
+        public void Add(ParticleSystem ps, float speed, float amp, float rate, float phase) { _j.Add(new J { ps = ps, speed = speed, amp = amp, rate = rate, phase = phase }); }
+        void Update()
+        {
+            foreach (var j in _j) { if (!j.ps) continue; var m = j.ps.main; float k = 1f + j.amp * Mathf.Sin(Time.time * j.rate + j.phase) + j.amp * 0.4f * Mathf.Sin(Time.time * j.rate * 2.7f + 1.3f); m.startSpeed = new ParticleSystem.MinMaxCurve(j.speed * k * 0.94f, j.speed * k * 1.06f); }
+        }
+    }
+
     // Nothing outside stands still. Trees, bushes and hedges sway with the wind (harder in a storm), fountain jets pulse and throw real droplets
     // with a splashing sound, water surfaces bob and shimmer, flags and banners flutter, and leaves drift past you when you are outdoors.
     // It finds these objects by name when the game starts and writes what it found to Logs/outdoor.txt.
@@ -874,46 +886,51 @@ namespace Vita
             catch (Exception) { }
         }
         static Material Soft(Color c) { var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default"); var m = new Material(sh); m.mainTexture = VitaUi.Soft().texture; if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c); m.color = c; if (m.HasProperty("_Surface")) { m.SetFloat("_Surface", 1f); m.SetFloat("_Blend", 0f); m.SetInt("_SrcBlend", 5); m.SetInt("_DstBlend", 10); m.SetInt("_ZWrite", 0); m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); m.renderQueue = 3000; } return m; }
+        // A fountain made of water, not smoke: thin streaks that stretch along their flight, a tall centre jet that breathes up and down,
+        // a ring of separate jets arcing in to the middle, splashes where they land, a light mist and ripple rings on the basin.
         void Fountain(Bounds b)
         {
-            // Water you can see from across the plaza: a crown of spray off the top of the column, a ring of arcing jets, drifting mist and ripple rings on the basin.
-            float rad = Mathf.Max(1.2f, Mathf.Min(b.extents.x, b.extents.z)), top = Mathf.Max(2.5f, b.size.y); var mat = Soft(new Color(0.9f, 0.96f, 1f, 0.8f)); var c = new Vector3(b.center.x, b.min.y, b.center.z);
-            for (int k = 0; k < 4; k++)
-            {   // 0 crown from the column top, 1 ring of jets, 2 mist, 3 ripples
-                var go = new GameObject("Fountain" + k); go.transform.SetParent(transform, false); var ps = go.AddComponent<ParticleSystem>(); var m = ps.main; m.loop = true; m.simulationSpace = ParticleSystemSimulationSpace.World; var em = ps.emission; var sh = ps.shape;
-                var col = ps.colorOverLifetime; col.enabled = true; var g = new Gradient();
-                if (k == 0)
-                {
-                    go.transform.position = c + Vector3.up * (top - 0.2f); go.transform.rotation = Quaternion.Euler(-90f, 0, 0); m.startLifetime = 1.5f; m.startSpeed = new ParticleSystem.MinMaxCurve(4.5f, 6.5f); m.startSize = new ParticleSystem.MinMaxCurve(0.22f, 0.5f); m.gravityModifier = 1.1f; m.maxParticles = 2600; em.rateOverTime = 900f;
-                    sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 24f; sh.radius = 0.12f; g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.8f, 0.92f, 1f), 1f) }, new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0.7f, 0.7f), new GradientAlphaKey(0f, 1f) });
-                }
-                else if (k == 1)
-                {
-                    go.transform.position = c + Vector3.up * 0.55f; go.transform.rotation = Quaternion.Euler(-90f, 0, 0); m.startLifetime = 1.35f; m.startSpeed = new ParticleSystem.MinMaxCurve(6.5f, 8f); m.startSize = new ParticleSystem.MinMaxCurve(0.16f, 0.34f); m.gravityModifier = 1.2f; m.maxParticles = 3200; em.rateOverTime = 1300f;
-                    sh.shapeType = ParticleSystemShapeType.Circle; sh.radius = rad * 0.62f; sh.radiusThickness = 0f; sh.arc = 360f;
-                    var vel = ps.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World; vel.radial = new ParticleSystem.MinMaxCurve(-rad * 0.42f);      // the jets lean in towards the column
-                    g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.8f, 0.92f, 1f), 1f) }, new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0.75f, 0.75f), new GradientAlphaKey(0f, 1f) });
-                }
-                else if (k == 2)
-                {
-                    go.transform.position = c + Vector3.up * 0.9f; go.transform.rotation = Quaternion.Euler(-90f, 0, 0); m.startLifetime = 3.2f; m.startSpeed = new ParticleSystem.MinMaxCurve(0.2f, 0.7f); m.startSize = new ParticleSystem.MinMaxCurve(1.2f, 2.4f); m.gravityModifier = -0.02f; m.maxParticles = 260; em.rateOverTime = 60f;
-                    sh.shapeType = ParticleSystemShapeType.Circle; sh.radius = rad * 0.55f; g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.16f, 0.3f), new GradientAlphaKey(0f, 1f) });
-                    var v2 = ps.velocityOverLifetime; v2.enabled = true; v2.space = ParticleSystemSimulationSpace.World; v2.x = 0.5f; v2.y = 0.25f; v2.z = 0.2f;
-                }
-                else
-                {
-                    go.transform.position = c + Vector3.up * 0.42f; go.transform.rotation = Quaternion.Euler(-90f, 0, 0); m.startLifetime = 1.6f; m.startSpeed = 0f; m.startSize = 0.3f; m.gravityModifier = 0f; m.maxParticles = 200; em.rateOverTime = 80f;
-                    sh.shapeType = ParticleSystemShapeType.Circle; sh.radius = rad * 0.78f; var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0, 0.4f), new Keyframe(1, 4.5f)));
-                    g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, new[] { new GradientAlphaKey(0.55f, 0f), new GradientAlphaKey(0f, 1f) });
-                }
-                col.color = g; m.startColor = Color.white; VitaQuality.Register(ps, em.rateOverTime.constant); var rr = go.GetComponent<ParticleSystemRenderer>(); rr.sharedMaterial = mat; rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                if (k == 3) { rr.renderMode = ParticleSystemRenderMode.HorizontalBillboard; }
+            float rad = Mathf.Max(1.2f, Mathf.Min(b.extents.x, b.extents.z)), top = Mathf.Max(2.5f, b.size.y); var c = new Vector3(b.center.x, b.min.y, b.center.z);
+            var water = Soft(new Color(0.62f, 0.84f, 1f, 0.95f)); var mist = Soft(new Color(0.9f, 0.96f, 1f, 0.5f)); var pulse = new GameObject("FountainPulse").AddComponent<VitaFountainPulse>(); pulse.transform.SetParent(transform, false);
+            Func<float, Gradient> Fade = a => { var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.75f, 0.9f, 1f), 1f) }, new[] { new GradientAlphaKey(a, 0f), new GradientAlphaKey(a * 0.8f, 0.75f), new GradientAlphaKey(0f, 1f) }); return g; };
+            Func<string, Vector3, Material, bool, ParticleSystem> Make = (name, pos, mat, streak) =>
+            {
+                var go = new GameObject(name); go.transform.SetParent(transform, false); go.transform.position = pos; go.transform.rotation = Quaternion.Euler(-90f, 0, 0); var ps = go.AddComponent<ParticleSystem>(); var m = ps.main; m.loop = true; m.simulationSpace = ParticleSystemSimulationSpace.World; m.startColor = Color.white;
+                var rr = go.GetComponent<ParticleSystemRenderer>(); rr.sharedMaterial = mat; rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; rr.receiveShadows = false;
+                if (streak) { rr.renderMode = ParticleSystemRenderMode.Stretch; rr.velocityScale = 0.055f; rr.lengthScale = 1.6f; rr.cameraVelocityScale = 0f; }
+                return ps;
+            };
+            // 1. centre jet: a narrow column that rises above the sculpture and falls back as a crown
+            {
+                var ps = Make("FountainJet", c + Vector3.up * (top - 0.15f), water, true); var m = ps.main; m.startLifetime = new ParticleSystem.MinMaxCurve(1.25f, 1.55f); m.startSpeed = new ParticleSystem.MinMaxCurve(6.2f, 7.4f); m.startSize = new ParticleSystem.MinMaxCurve(0.07f, 0.15f); m.gravityModifier = 1.15f; m.maxParticles = 1400;
+                var em = ps.emission; em.rateOverTime = 620f; var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 5.5f; sh.radius = 0.06f; var col = ps.colorOverLifetime; col.enabled = true; col.color = Fade(0.9f);
+                VitaQuality.Register(ps, 620f); pulse.Add(ps, 6.8f, 0.14f, 0.55f, 0f);
             }
-            // glints that catch the light, and a second higher burst that pulses every couple of seconds
-            Fx(transform, c + Vector3.up * (top * 0.6f), 260f, 1.1f, 2f, 5.5f, 0.05f, 0.13f, Color.white, new Color(0.75f, 0.95f, 1f, 1f), 0.7f, ParticleSystemShapeType.Sphere, rad * 0.5f, 600);
-            var geyser = Fx(transform, c + Vector3.up * (top - 0.2f), 0f, 1.9f, 8f, 11f, 0.2f, 0.42f, Color.white, new Color(0.85f, 0.95f, 1f, 0.9f), 1f, ParticleSystemShapeType.Cone, 0.1f, 900); var ge = geyser.emission; ge.SetBursts(new[] { new ParticleSystem.Burst(0f, 260, 320, 0, 2.4f) });
-            // a rainbow haze drifting off the spray
-            var bow = Fx(transform, c + Vector3.up * (top * 0.7f), 16f, 3.5f, 0.2f, 0.6f, 1.6f, 2.8f, new Color(1f, 0.5f, 0.5f, 0.1f), new Color(0.5f, 0.6f, 1f, 0.1f), -0.01f, ParticleSystemShapeType.Sphere, rad * 0.6f, 80, 1.6f); var bm = bow.main; var bg = new Gradient(); bg.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.45f, 0.45f), 0f), new GradientColorKey(new Color(1f, 0.95f, 0.45f), 0.3f), new GradientColorKey(new Color(0.5f, 1f, 0.6f), 0.6f), new GradientColorKey(new Color(0.5f, 0.6f, 1f), 1f) }, new[] { new GradientAlphaKey(0.12f, 0f), new GradientAlphaKey(0.12f, 1f) }); bm.startColor = new ParticleSystem.MinMaxGradient(bg) { mode = ParticleSystemGradientMode.RandomColor };
+            // 2. ring of twelve separate jets leaning in towards the middle
+            {
+                var ps = Make("FountainRing", c + Vector3.up * 0.5f, water, true); var m = ps.main; m.startLifetime = 1.15f; m.startSpeed = new ParticleSystem.MinMaxCurve(5.6f, 6.1f); m.startSize = new ParticleSystem.MinMaxCurve(0.06f, 0.12f); m.gravityModifier = 1.15f; m.maxParticles = 1800;
+                var em = ps.emission; em.rateOverTime = 1100f; var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Circle; sh.radius = rad * 0.66f; sh.radiusThickness = 0f; sh.arc = 360f; sh.arcMode = ParticleSystemShapeMultiModeValue.Loop; sh.arcSpread = 1f / 12f; sh.arcSpeed = 7f;
+                var vel = ps.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World; vel.radial = new ParticleSystem.MinMaxCurve(-rad * 0.5f); var col = ps.colorOverLifetime; col.enabled = true; col.color = Fade(0.85f);
+                VitaQuality.Register(ps, 1100f); pulse.Add(ps, 5.85f, 0.10f, 0.8f, 1.7f);
+            }
+            // 3. splashes kicked up where the water lands
+            {
+                var ps = Make("FountainSplash", c + Vector3.up * 0.45f, water, true); var m = ps.main; m.startLifetime = new ParticleSystem.MinMaxCurve(0.25f, 0.45f); m.startSpeed = new ParticleSystem.MinMaxCurve(1.0f, 2.4f); m.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.09f); m.gravityModifier = 1.2f; m.maxParticles = 500;
+                var em = ps.emission; em.rateOverTime = 420f; var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 55f; sh.radius = rad * 0.28f; var col = ps.colorOverLifetime; col.enabled = true; col.color = Fade(0.8f); VitaQuality.Register(ps, 420f);
+            }
+            // 4. a little mist hanging over the basin
+            {
+                var ps = Make("FountainMist", c + Vector3.up * 0.8f, mist, false); var m = ps.main; m.startLifetime = 2.6f; m.startSpeed = new ParticleSystem.MinMaxCurve(0.1f, 0.4f); m.startSize = new ParticleSystem.MinMaxCurve(0.7f, 1.3f); m.gravityModifier = -0.015f; m.maxParticles = 90;
+                var em = ps.emission; em.rateOverTime = 26f; var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Circle; sh.radius = rad * 0.45f; var col = ps.colorOverLifetime; col.enabled = true; var g = new Gradient();
+                g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.07f, 0.35f), new GradientAlphaKey(0f, 1f) }); col.color = g; VitaQuality.Register(ps, 26f);
+            }
+            // 5. ripple rings spreading across the water
+            {
+                var ps = Make("FountainRipple", c + Vector3.up * 0.42f, mist, false); var m = ps.main; m.startLifetime = 1.8f; m.startSpeed = 0f; m.startSize = 0.3f; m.gravityModifier = 0f; m.maxParticles = 120;
+                var em = ps.emission; em.rateOverTime = 45f; var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Circle; sh.radius = rad * 0.72f; var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0, 0.4f), new Keyframe(1, 3.6f)));
+                var col = ps.colorOverLifetime; col.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, new[] { new GradientAlphaKey(0.4f, 0f), new GradientAlphaKey(0f, 1f) }); col.color = g;
+                ps.GetComponent<ParticleSystemRenderer>().renderMode = ParticleSystemRenderMode.HorizontalBillboard; VitaQuality.Register(ps, 45f);
+            }
             var sg = new GameObject("FountainSound"); sg.transform.SetParent(transform, false); sg.transform.position = b.center; var a = sg.AddComponent<AudioSource>(); a.clip = VitaSfx.Get("rain"); a.loop = true; a.pitch = 1.3f; a.volume = 0.6f; a.spatialBlend = 1f; a.rolloffMode = AudioRolloffMode.Logarithmic; a.minDistance = 3f; a.maxDistance = 45f; a.dopplerLevel = 0f; a.Play();
         }
         // one call makes a looping particle effect; used all over for steam, exhaust, sparkles and party lights
@@ -1221,7 +1238,7 @@ namespace Vita
         IEnumerator Build()
         {
             Vector3 t0; for (int k = 0; k < 40; k++) { if (VitaCrowd.TryMap(100f, 6f, out t0)) break; yield return new WaitForSeconds(0.5f); } yield return new WaitForSeconds(2.5f);
-            var log = new System.Text.StringBuilder(); _floorM = Lit(new Color(0.84f, 0.86f, 0.88f), false, 0.35f); _wallM = Lit(new Color(0.94f, 0.95f, 0.96f), false, 0.1f); _ceilM = Lit(new Color(0.97f, 0.97f, 0.97f)); _steel = Lit(new Color(0.7f, 0.72f, 0.75f), false, 0.7f); _lightM = Lit(new Color(1f, 0.98f, 0.92f), true);
+            var log = new System.Text.StringBuilder(); _floorM = Lit(new Color(0.84f, 0.86f, 0.88f), false, 0.35f); _wallM = Lit(new Color(0.94f, 0.95f, 0.96f), false, 0.1f); _ceilM = Lit(new Color(0.97f, 0.97f, 0.97f)); _steel = Lit(new Color(0.7f, 0.72f, 0.75f), false, 0.7f); _lightM = Lit(new Color(1f, 0.98f, 0.92f), true); VitaLights.AddMat(_lightM);
             _bedM = Lit(new Color(0.8f, 0.82f, 0.85f), false, 0.4f); _sheetM = Lit(new Color(0.96f, 0.97f, 0.98f)); _darkM = Lit(new Color(0.08f, 0.09f, 0.1f), false, 0.5f); _glassM = Lit(new Color(0.55f, 0.78f, 1f), true);
             // level 1 stop: in the Trauma Elevator Lobby
             Vector3 l1 = Vector3.zero, l1Look = Vector3.forward; bool haveL1 = false;
@@ -1260,7 +1277,7 @@ namespace Vita
             Box(root, new Vector3(0, 0.01f, 0), new Vector3(L - 0.6f, 0.02f, 0.3f), accent, false);      // coloured guide line down the corridor
             Label(root, new Vector3(-hl + 0.2f, 2.3f, 0), Vector3.right, FloorNames[Mathf.Min(k, 3)], 0.035f, Accent[Mathf.Min(k, 3)]);
             // lights: glowing panels down the corridor and a real light every other one
-            int nl = Mathf.Max(2, Mathf.RoundToInt(L / 5f)); for (int i = 0; i < nl; i++) { float x = -hl + (i + 0.5f) * L / nl; Box(root, new Vector3(x, h - 0.02f, 0), new Vector3(1.6f, 0.04f, 0.5f), _lightM, false); if (i % 2 == 0) { var lg = new GameObject("Light"); lg.transform.SetParent(root, false); lg.transform.localPosition = new Vector3(x, h - 0.5f, 0); var li = lg.AddComponent<Light>(); li.type = LightType.Point; li.range = 12f; li.intensity = 6f; li.color = new Color(1f, 0.97f, 0.9f); li.shadows = LightShadows.None; } }
+            int nl = Mathf.Max(2, Mathf.RoundToInt(L / 5f)); for (int i = 0; i < nl; i++) { float x = -hl + (i + 0.5f) * L / nl; Box(root, new Vector3(x, h - 0.02f, 0), new Vector3(1.6f, 0.04f, 0.5f), _lightM, false); if (i % 2 == 0) { var lg = new GameObject("Light"); lg.transform.SetParent(root, false); lg.transform.localPosition = new Vector3(x, h - 0.5f, 0); var li = lg.AddComponent<Light>(); li.type = LightType.Point; li.range = 12f; li.intensity = 6f; li.color = new Color(1f, 0.97f, 0.9f); li.shadows = LightShadows.None; VitaLights.Add(li); } }
             // rooms on both sides
             float x0 = -hl + 3.6f, roomW = 5f; int n = Mathf.Max(1, Mathf.FloorToInt((L - 4.4f) / roomW)); float depth = hw - Hall - 0.25f; int num = 1;
             string[] kinds = k == 1 ? new[] { "ROOM" } : k == 2 ? new[] { "ICU", "OR", "RECOVERY" } : new[] { "KIDS", "PLAYROOM", "NURSERY" };

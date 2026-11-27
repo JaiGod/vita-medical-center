@@ -131,4 +131,48 @@ namespace Vita
             Time.captureFramerate = 0; Running = false; System.IO.File.WriteAllText("Logs/rec_done.txt", n + " frames\n");
         }
     }
+
+    // A two-minute self-check of the startup page, lighting control, map and fountain. It only runs when the launch script leaves Logs/run_quick.flag,
+    // never during normal play. It writes what it measured to Logs/quick.txt and saves pictures as Logs/shots/q*.jpg.
+    public class VitaQuick : MonoBehaviour
+    {
+        VitaGame _g; readonly System.Text.StringBuilder _log = new System.Text.StringBuilder(); int _errs;
+        public static void Create(VitaGame g)
+        {
+            if (g.IsVr || !System.IO.File.Exists("Logs/run_quick.flag")) return; System.IO.File.Delete("Logs/run_quick.flag");
+            var q = new GameObject("VITA_Quick").AddComponent<VitaQuick>(); q._g = g; Application.logMessageReceived += q.OnLog; q.StartCoroutine(q.Run());
+        }
+        void OnLog(string c, string st, LogType t) { if (t == LogType.Exception || t == LogType.Error) { _errs++; if (_errs <= 12) _log.AppendLine("ERROR " + c); } }
+        void OnDestroy() { Application.logMessageReceived -= OnLog; }
+        System.Collections.IEnumerator Shot(string name)
+        {
+            System.IO.Directory.CreateDirectory("Logs/shots"); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot("Logs/shots/" + name + ".png"); yield return null; yield return null;
+        }
+        System.Collections.IEnumerator Run()
+        {
+            VitaTour.Running = true; var p = FindFirstObjectByType<VitaPlayer>(); float t0 = Time.realtimeSinceStartup;
+            yield return new WaitForSeconds(1f); float w = 0f; while (VitaGame.IntroOn && w < 40f) { w += Time.deltaTime; yield return null; }
+            _log.AppendLine("intro ended after " + w.ToString("0.0") + " s"); yield return null; yield return Shot("q01_first_frame_after_intro");
+            yield return new WaitForSeconds(2.5f); _log.AppendLine("menu screen clean: " + VitaGame.MenuClean + ", hallway light level at menu " + VitaLights.Current.ToString("0.00")); yield return Shot("q02_menu");
+            // walk away from the board: the map, hints and panels should come back
+            var menu = GameObject.Find("VITA_Menu"); var sp = GameObject.Find("SPAWN_Menu");
+            if (p && menu && sp)
+            {
+                var back = sp.transform.position - menu.transform.position; back.y = 0; back.Normalize(); yield return null; p.Look(p.transform.position + back * 12f + Vector3.up * 1.5f);      // turn round at the board and look back down the corridor
+                yield return new WaitForSeconds(2.5f); _log.AppendLine("away from menu, clean: " + VitaGame.MenuClean + ", map: " + VitaNav.MapState); _log.AppendLine("lights found: " + VitaLights.Count + " ceiling lights, " + VitaLights.PanelCount + " glowing panel materials"); yield return Shot("q03_corridor_normal");
+                string[] nm = { "off", "night", "dim", "normal", "bright" };
+                foreach (int lv in new[] { 4, 2, 1, 0 }) { VitaLights.Set(lv, true); yield return new WaitForSeconds(2.2f); _log.AppendLine("lights " + nm[lv] + ": level reached " + VitaLights.Current.ToString("0.00") + ", room fill " + VitaLights.Amb.ToString("0.00")); yield return Shot("q04_lights_" + nm[lv]); }
+                VitaLights.Tone = 0; VitaLights.Set(3, true); yield return new WaitForSeconds(2.2f); yield return Shot("q05_lights_warm"); VitaLights.Tone = 1; yield return new WaitForSeconds(0.5f);
+                if (VitaNav.I != null) { VitaNav.I.TestRoute(4); yield return new WaitForSeconds(1.5f); _log.AppendLine("route test: " + VitaNav.MapState); yield return Shot("q06_route_and_map"); }
+            }
+            Vector3 kp, kl;
+            if (p && VitaPacks.PortalView(out kp, out kl))
+            {
+                p.TeleportTo(kp + Vector3.up * 0.3f, 0f); yield return new WaitForSeconds(0.5f); p.Look(kl); yield return new WaitForSeconds(6f); _log.AppendLine("outdoor: " + VitaOutdoor.Counts + "; map: " + VitaNav.MapState + "; room fill outside " + VitaLights.Amb.ToString("0.00")); yield return Shot("q07_fountain");
+                var to = kl - kp; to.y = 0; p.TeleportTo(kp + to * 0.55f + Vector3.up * 0.3f, 0f); yield return new WaitForSeconds(0.4f); p.Look(kl + Vector3.up * 1.5f); yield return new WaitForSeconds(2.5f); yield return Shot("q08_fountain_close");
+            }
+            _log.AppendLine("errors: " + _errs); _log.AppendLine("finished in " + (Time.realtimeSinceStartup - t0).ToString("0") + " s"); System.IO.File.WriteAllText("Logs/quick.txt", _log.ToString());
+            VitaTour.Running = false; _g.ToMenu();
+        }
+    }
 }
