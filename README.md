@@ -1,5 +1,7 @@
 # VITA Medical Center VR
 
+**Play it now:** [Browser on GitHub Pages](https://jaigod.github.io/vita-medical-center/play/) · [itch.io](https://jaineil32624.itch.io/vita-medical-center) · [Unity Play](https://play.unity.com/en/games/9b77b583-9e7b-405c-9ccc-5b64003fc035/vita-medical-center-vr)
+
 A virtual-reality first aid simulator set in a full hospital campus. Built for the TSA Virtual Reality Visualization event, 2026-27 theme: *High-speed first aid immersive simulation*.
 
 By Jaineil Rana, JaKing Studios. Unity 6 (6000.3), Universal Render Pipeline, OpenXR and the XR Interaction Toolkit.
