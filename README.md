@@ -53,7 +53,7 @@ This repository holds the game code. It is not a complete, playable project with
 
 ## Status
 
-Tested on desktop with an automated tour: all doors, rooms, elevator rides, floor missions, emergencies and modules pass. Not yet verified in a headset. Frame rate is about 50 fps outdoors on a desktop PC, which is below the 72 fps a standalone Quest needs.
+Tested on desktop with an automated tour: all doors, rooms, elevator rides, floor missions, emergencies and modules pass. Not yet verified in a headset, including the new in-headset menu (B button or left-stick click: info, teleport, settings, help). Outdoors on a desktop PC the frame rate is about 80 fps on the Low graphics setting, which hides decorative particle effects, and 45 to 52 fps on Medium to Ultra; a standalone Quest needs 72.
 
 ## Credits and AI use
 

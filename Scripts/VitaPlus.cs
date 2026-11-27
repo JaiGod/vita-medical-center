@@ -21,7 +21,7 @@ namespace Vita
             Try("win", () => VitaWin.Create(g));
             Try("lights", () => VitaLights.Create(g));
             Try("weather", () => VitaWeather.Create(g));
-            Try("lightning", VitaStrike.Create); Try("radio", () => VitaRadio.Create(g)); Try("chatter", VitaChatter.Create); Try("sky", VitaSky.Create); Try("outdoor", VitaOutdoor.Create); Try("traffic", VitaTraffic.Create); Try("season", () => VitaSeason.Create(g)); Try("floors", () => VitaFloors.Create(g)); Try("quality", () => VitaQuality.Create(g)); Try("packs", () => VitaPacks.Create(g));
+            Try("lightning", VitaStrike.Create); Try("radio", () => VitaRadio.Create(g)); Try("chatter", VitaChatter.Create); Try("sky", VitaSky.Create); Try("outdoor", VitaOutdoor.Create); Try("traffic", VitaTraffic.Create); Try("season", () => VitaSeason.Create(g)); Try("floors", () => VitaFloors.Create(g)); Try("rec", () => VitaRec.Create()); Try("quality", () => VitaQuality.Create(g)); Try("packs", () => VitaPacks.Create(g));
             Try("voices", () => VitaVoices.Create(g));
             Try("boards", () => VitaBoards.Create(g));
             if (!g.IsVr)
@@ -395,21 +395,20 @@ namespace Vita
             if (!logoShown) yield return Card(c, 2.0f, g1, e => { float w = 820f * VitaUi.Ease(e / 0.8f); l1.rectTransform.sizeDelta = l2.rectTransform.sizeDelta = new Vector2(w, 3); s1.transform.localScale = Vector3.one * (0.95f + 0.05f * e / 2f); });
 
             // 2. author
-            var g2 = Group(root, "Author"); var a0 = VitaUi.Txt(g2.transform, new Vector2(0, 86), new Vector2(1800, 60), 28, soft); a0.text = VitaUi.Sp("CREATED BY");
+            var g2 = Group(root, "Author"); var a0 = VitaUi.Txt(g2.transform, new Vector2(0, 86), new Vector2(1800, 60), 28, soft); a0.text = VitaUi.Sp("A GAME BY");
             var a1 = VitaUi.Txt(g2.transform, new Vector2(0, -14), new Vector2(1800, 200), 114, Color.white, TextAnchor.MiddleCenter, true); a1.text = "Jaineil Rana";
             if (!c.skip && !real) VitaSfx.Play2D("bell261.63", 0.5f);
             yield return Card(c, 1.9f, g2, e => { a1.transform.localScale = Vector3.one * (0.95f + 0.05f * e / 1.9f); });
 
             // 3. presents
             var g3 = Group(root, "Presents"); var p0 = VitaUi.Txt(g3.transform, Vector2.zero, new Vector2(1800, 90), 46, new Color(0.88f, 0.92f, 0.96f)); p0.text = VitaUi.Sp("PROUDLY PRESENTS");
-            if (!c.skip && !real) VitaSfx.Play2D("bell329.63", 0.5f);
-            yield return Card(c, 1.1f, g3, null);
+            // (card removed: the opening is kept short, the way a studio title sequence is. Logo, author, title, a comfort notice, then the game.)
 
             // 4. title, with a heartbeat trace drawn under it
             var g4 = Group(root, "Title"); var t1 = VitaUi.Txt(g4.transform, new Vector2(0, 100), new Vector2(1900, 200), 120, Color.white, TextAnchor.MiddleCenter, true); t1.text = "VITA MEDICAL CENTER";
             var ecg = VitaUi.Img(g4.transform, new Vector2(0, -22), new Vector2(1240, 150), cyan, VitaUi.Ecg()); ecg.type = Image.Type.Filled; ecg.fillMethod = Image.FillMethod.Horizontal; ecg.fillOrigin = 0; ecg.fillAmount = 0f;
             var t2 = VitaUi.Txt(g4.transform, new Vector2(0, -140), new Vector2(1800, 90), 54, cyan, TextAnchor.MiddleCenter, true); t2.text = "High-Speed First Aid";
-            var t3 = VitaUi.Txt(g4.transform, new Vector2(0, -212), new Vector2(1800, 50), 24, soft); t3.text = VitaUi.Sp("AN IMMERSIVE VIRTUAL REALITY EXPERIENCE");
+            var t3 = VitaUi.Txt(g4.transform, new Vector2(0, -212), new Vector2(1800, 50), 24, soft); t3.text = "";
             bool beat = false; if (!c.skip && !real) VitaSfx.Play2D("title", 0.9f);
             yield return Card(c, 3.3f, g4, e =>
             {
@@ -424,10 +423,7 @@ namespace Vita
             var g5 = Group(root, "Featuring"); var f0 = VitaUi.Txt(g5.transform, new Vector2(0, 170), new Vector2(1800, 60), 28, cyan); f0.text = VitaUi.Sp("FEATURING");
             string[] feats = { "Voiced Characters", "Interactive Patient Care", "Dynamic Weather", "A Full Hospital to Explore" }; var ft = new Text[feats.Length]; int fShown = 0;
             for (int i = 0; i < feats.Length; i++) { ft[i] = VitaUi.Txt(g5.transform, new Vector2(0, 86 - i * 76), new Vector2(1800, 80), 54, Color.clear, TextAnchor.MiddleCenter, true); ft[i].text = feats[i]; }
-            yield return Card(c, 2.3f, g5, e =>
-            {
-                for (int i = 0; i < ft.Length; i++) { float a = Mathf.Clamp01((e - 0.1f - i * 0.36f) / 0.3f); ft[i].color = new Color(1, 1, 1, a); ft[i].rectTransform.anchoredPosition = new Vector2(0, 86 - i * 76 - 14f * (1f - VitaUi.Ease(a))); if (a > 0 && fShown <= i) { fShown = i + 1; VitaSfx.Play2D("tick", 0.5f); } }
-            });
+            g5.gameObject.SetActive(false); if (fShown < 0) fShown = 0;      // the "featuring" list is no longer shown
 
             // 6. systems check: the numbers are real counts from the loaded scene
             var g6 = Group(root, "Systems"); int people = UnityEngine.Object.FindObjectsByType<VitaNPC>(FindObjectsSortMode.None).Length, lines = Resources.LoadAll<AudioClip>("Voice").Length, rooms = VitaRooms.I ? VitaRooms.I.rooms.Count : 0;
@@ -441,23 +437,19 @@ namespace Vita
             }
             VitaUi.Img(g6.transform, new Vector2(0, -170), new Vector2(940, 4), new Color(1, 1, 1, 0.14f));
             var bar = VitaUi.Img(g6.transform, new Vector2(-470, -170), new Vector2(0, 4), cyan); bar.rectTransform.pivot = new Vector2(0f, 0.5f);
-            yield return Card(c, 2.3f, g6, e =>
-            {
-                for (int i = 0; i < 4; i++) { float a = Mathf.Clamp01((e - 0.1f - i * 0.4f) / 0.22f); rl[i].color = new Color(0.9f, 0.94f, 1f, a); rv[i].color = new Color(ok.r, ok.g, ok.b, a); if (a > 0 && sShown <= i) { sShown = i + 1; VitaSfx.Play2D("tick", 0.6f, 1f + i * 0.08f); } }
-                bar.rectTransform.sizeDelta = new Vector2(940f * Mathf.Clamp01(e / 1.7f), 4);
-            });
+            g6.gameObject.SetActive(false); if (sShown < 0 || bar == null) sShown = 0; var okUnused = ok;      // the "systems check" list is no longer shown
 
             // 7. welcome
-            var g7 = Group(root, "Enjoy"); var w0 = VitaUi.Txt(g7.transform, new Vector2(0, 120), new Vector2(1800, 70), 40, Color.white); w0.text = "Welcome to VITA Medical Center";
-            var w1 = VitaUi.Txt(g7.transform, new Vector2(0, -10), new Vector2(1800, 220), 150, gold, TextAnchor.MiddleCenter, true); w1.text = "ENJOY!";
-            if (!c.skip) { VitaSfx.Play2D("sparkle", 0.8f); moteCol = gold; moteBoost = 5f; }
-            yield return Card(c, 1.6f, g7, e => { float k = Mathf.Clamp01(e / 0.45f); float back = 1f + 2.2f * Mathf.Pow(k - 1f, 3f) + 1.2f * Mathf.Pow(k - 1f, 2f); w1.transform.localScale = Vector3.one * (0.6f + 0.4f * back); glow.color = new Color(gold.r, gold.g, gold.b, 0.16f * g7.alpha); });
+            var g7 = Group(root, "Enjoy"); var w0 = VitaUi.Txt(g7.transform, new Vector2(0, 120), new Vector2(1800, 70), 40, Color.white); w0.text = "Make sure the space around you is clear.\n<size=30>Take a break if you feel dizzy or unwell.</size>";
+            var w1 = VitaUi.Txt(g7.transform, new Vector2(0, -10), new Vector2(1800, 220), 150, gold, TextAnchor.MiddleCenter, true); w1.text = "";
+            
+            yield return Card(c, 2.6f, g7, e => { float k = Mathf.Clamp01(e / 0.45f); float back = 1f + 2.2f * Mathf.Pow(k - 1f, 3f) + 1.2f * Mathf.Pow(k - 1f, 2f); w1.transform.localScale = Vector3.one * (0.6f + 0.4f * back); glow.color = new Color(gold.r, gold.g, gold.b, 0f); });
 
             // fade to the hospital
             bedTarget = 0f; float fd = c.skip ? 0.4f : 0.9f; bool was = c.skip; c.skip = true;
             for (float e = 0; e < fd; e += Mathf.Min(Time.deltaTime, 0.05f)) { bg.color = new Color(0, 0, 0, 1f - e / fd); glow.color = new Color(glow.color.r, glow.color.g, glow.color.b, glow.color.a * 0.9f); bed.volume = Mathf.MoveTowards(bed.volume, 0f, Time.deltaTime * 1.4f); c.tick(); yield return null; }
             UnityEngine.Object.Destroy(go); VitaGame.IntroOn = false;
-            if (!was && VitaGame.Head) VitaFx.Burst(VitaGame.Head.position + VitaGame.Head.forward * 1.3f, gold, 120);
+            
         }
         static bool XrTrigger(UnityEngine.XR.XRNode node)
         {
@@ -618,8 +610,11 @@ namespace Vita
         // headset version: one big, simple board that opens in front of your face (B button) and is drawn on top of walls, so it can never be hidden
         bool _bPrev;
         void PlaceVr() { var h = VitaGame.Head; if (h == null || _vrPanel == null) return; var f = h.forward; f.y = 0; if (f.sqrMagnitude < 0.01f) f = Vector3.forward; f.Normalize(); _vrPanel.transform.position = h.position + f * 1.05f - Vector3.up * 0.12f; _vrPanel.transform.rotation = Quaternion.LookRotation(f, Vector3.up); }
+        public static void Adjust(int row, int dir) { Change(row, dir); } public static int MasterPct { get { return Mathf.RoundToInt(_master * 100f); } } public static int MusicPct { get { return Mathf.RoundToInt(_music * 100f); } }
         void VrPanel()
         {
+            VitaVrMenu.Toggle(_g); return;      // the full headset menu (VitaVrMenu.cs) replaces the old single board
+#pragma warning disable 0162
             if (_vrPanel) { _vrPanel.SetActive(!_vrPanel.activeSelf); if (_vrPanel.activeSelf) PlaceVr(); else Save(); return; }
             _vrPanel = _g.WorldCanvas("VITA_SettingsVR", new Vector2(1000, 1180), Vector3.zero, Vector3.forward); _vrPanel.AddComponent<Image>().color = new Color(0.02f, 0.05f, 0.09f, 0.96f);
             _vrText = _g.Label(_vrPanel.transform, 46, TextAnchor.UpperCenter, Color.white, new Vector2(30, 30)); Color c = new Color(0.14f, 0.24f, 0.4f), gr = new Color(0.08f, 0.42f, 0.2f);

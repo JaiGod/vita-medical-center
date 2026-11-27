@@ -109,4 +109,26 @@ namespace Vita
             return sb.ToString();
         }
     }
+
+    // Records what the Game view shows as numbered pictures (20 a second) so the opening and the menu can be turned into a video and reviewed.
+    // Starts only when the file Logs/run_record.flag exists; the number inside it is how many seconds to record.
+    public class VitaRec : MonoBehaviour
+    {
+        public static bool Running;
+        public static void Create()
+        {
+            if (!System.IO.File.Exists("Logs/run_record.flag")) return; float secs = 40f; float.TryParse(System.IO.File.ReadAllText("Logs/run_record.flag").Trim(), out secs); if (secs < 5f) secs = 40f; System.IO.File.Delete("Logs/run_record.flag");
+            var r = new GameObject("VITA_Rec").AddComponent<VitaRec>(); DontDestroyOnLoad(r.gameObject); r.StartCoroutine(r.Run(secs));
+        }
+        System.Collections.IEnumerator Run(float secs)
+        {
+            Running = true; string dir = "Logs/rec"; if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, true); System.IO.Directory.CreateDirectory(dir);
+            Time.captureFramerate = 20; int n = 0, total = Mathf.RoundToInt(secs * 20f); var eof = new WaitForEndOfFrame();
+            while (n < total)
+            {
+                yield return eof; var tex = ScreenCapture.CaptureScreenshotAsTexture(); if (tex != null) { System.IO.File.WriteAllBytes(dir + "/r_" + (n + 1).ToString("0000") + ".jpg", tex.EncodeToJPG(85)); Destroy(tex); n++; }
+            }
+            Time.captureFramerate = 0; Running = false; System.IO.File.WriteAllText("Logs/rec_done.txt", n + " frames\n");
+        }
+    }
 }

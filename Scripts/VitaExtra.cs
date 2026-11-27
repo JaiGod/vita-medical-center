@@ -64,6 +64,8 @@ namespace Vita
             var d = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.LeftHand); bool click = false; if (d.isValid) d.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxisClick, out click);
             if (click && !_prev && VitaGame.Head != null && !VitaGame.IntroOn)
             {
+                VitaVrMenu.Toggle(_g); _prev = click; return;      // clicking the left stick opens the same full headset menu as B
+#pragma warning disable 0162
                 if (_pad == null) { Build(); VitaUi.OnTop(_pad); } else _pad.SetActive(!_pad.activeSelf);
                 if (_pad.activeSelf) { var h = VitaGame.Head; var f = h.forward; f.y = 0; f.Normalize(); _pad.transform.position = h.position + f * 0.95f - Vector3.up * 0.2f; _pad.transform.rotation = Quaternion.LookRotation(f, Vector3.up); }
             }
@@ -192,7 +194,7 @@ namespace Vita
         public static void Register(ParticleSystem ps, float rate) { if (ps == null || rate <= 0f) return; _fixed.Add(new KeyValuePair<ParticleSystem, float>(ps, rate)); var em = ps.emission; em.rateOverTime = rate * Fx; }
         public static void Create(VitaGame g)
         {
-            _fixed.Clear(); _cap0.Clear(); _i = new GameObject("VITA_Quality").AddComponent<VitaQuality>(); _i._g = g; Level = Mathf.Clamp(PlayerPrefs.GetInt("vita_quality", g.IsVr ? 1 : 2), 0, 3);
+            _fixed.Clear(); _cap0.Clear(); _hidden.Clear(); _i = new GameObject("VITA_Quality").AddComponent<VitaQuality>(); _i._g = g; Level = Mathf.Clamp(PlayerPrefs.GetInt("vita_quality", g.IsVr ? 0 : 2), 0, 3);
             _i._urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset; if (_i._urp) { _i._shadow0 = _i._urp.shadowDistance; _i._scale0 = _i._urp.renderScale; _i._msaa0 = _i._urp.msaaSampleCount; }
             var vol = FindFirstObjectByType<Volume>(); if (vol && vol.sharedProfile) { var prof = vol.profile; prof.TryGet(out _i._bloom); prof.TryGet(out _i._vig); if (_i._bloom) _i._bloom0 = _i._bloom.intensity.value; }      // a private copy of the profile, so nothing is saved back into the project
             _i._draws = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count"); _i._batches = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Batches Count"); _i._tris = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
@@ -216,7 +218,7 @@ namespace Vita
         public static void Cycle(int dir) { Set((Level + (dir < 0 ? 3 : 1)) % 4); VitaUi.Toast("<color=#9fd0ff><b>Graphics: " + Name + "</b></color>", 3f); }
         // Particles are the biggest frame-rate cost outdoors (measured: 42 fps with them, 78 without), so the lower presets cap how many each effect may show.
         // First-aid effects (blood, bursts) are left alone. New effects are picked up every few seconds.
-        static readonly float[] CapMul = { 0.12f, 0.35f, 1f, 1f }; static readonly Dictionary<ParticleSystem, int> _cap0 = new Dictionary<ParticleSystem, int>(); float _capT;
+        static readonly float[] CapMul = { 0.12f, 0.35f, 1f, 1f }; static readonly Dictionary<ParticleSystem, int> _cap0 = new Dictionary<ParticleSystem, int>(); float _capT; static readonly HashSet<ParticleSystemRenderer> _hidden = new HashSet<ParticleSystemRenderer>();
         static void Cap()
         {
             float c = CapMul[Mathf.Clamp(Level, 0, 3)];
@@ -224,6 +226,8 @@ namespace Vita
             {
                 if (ps == null) continue; int m0; var main = ps.main; if (!_cap0.TryGetValue(ps, out m0)) { string n = ps.transform.root.name; if (n.Contains("Blood") || n.Contains("VITA_Fx") || n.StartsWith("Strike")) continue; m0 = main.maxParticles; _cap0[ps] = m0; }
                 int want = Mathf.Max(8, Mathf.RoundToInt(m0 * c)); if (main.maxParticles != want) main.maxParticles = want;
+                // Low hides decorative particles altogether (measured: about 52 fps with them, 84 without). That is the headset default.
+                var pr = ps.GetComponent<ParticleSystemRenderer>(); if (pr != null) { if (Level == 0) { if (pr.enabled) { pr.enabled = false; _hidden.Add(pr); } } else if (_hidden.Remove(pr)) pr.enabled = true; }
             }
         }
         static void Apply()
