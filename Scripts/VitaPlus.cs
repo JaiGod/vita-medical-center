@@ -350,7 +350,7 @@ namespace Vita
             yield return null; yield return null;
             // The studio logo: a rendered film (Blender, Cycles) with its own sound, played full screen before anything else. Any key or the trigger skips it.
             bool logoShown = false; string logoPath = System.IO.Path.Combine(Application.streamingAssetsPath, "JaKingStudios_Logo.mp4");
-            if (System.IO.File.Exists(logoPath))
+            if (Application.platform == RuntimePlatform.WebGLPlayer || System.IO.File.Exists(logoPath))
             {
                 var vgo = new GameObject("LogoFilm"); vgo.transform.SetParent(root, false); var raw = vgo.AddComponent<RawImage>(); raw.raycastTarget = false; var rrt = raw.rectTransform; rrt.anchorMin = rrt.anchorMax = new Vector2(0.5f, 0.5f); rrt.sizeDelta = new Vector2(1920, 1080); raw.color = Color.black;
                 var rtex = new RenderTexture(1920, 1080, 0); var film = go.AddComponent<UnityEngine.Video.VideoPlayer>(); film.playOnAwake = false; film.source = UnityEngine.Video.VideoSource.Url; film.url = logoPath; film.renderMode = UnityEngine.Video.VideoRenderMode.RenderTexture; film.targetTexture = rtex;
@@ -583,6 +583,7 @@ namespace Vita
             if (_i == null) return;
             if (Time.unscaledTime > _i._exitArm) { _i._exitArm = Time.unscaledTime + 3f; VitaUi.Toast("Press Exit again within 3 seconds to leave the game.", 3f); VitaSfx.Play2D("tick", 0.6f); return; }
             Save(); PlayerPrefs.Save();
+            if (Application.platform == RuntimePlatform.WebGLPlayer) { VitaUi.Toast("Close the browser tab to leave the game.", 3f); return; }
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
 #else

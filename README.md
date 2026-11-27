@@ -60,3 +60,6 @@ Tested on desktop with an automated tour: all doors, rooms, elevator rides, floo
 ## Credits and AI use
 
 See [CREDITS.md](CREDITS.md).
+
+## Play in the browser
+Playable WebGL build: https://jaigod.github.io/vita-medical-center/play/ (about 230 MB, first load takes a while; the data file is split in parts to fit the GitHub file limit).

@@ -87,6 +87,7 @@ namespace Vita
         public static void Toggle()
         {
             if (_i == null) return;
+            if (Application.platform == RuntimePlatform.WebGLPlayer) { VitaUi.Toast("Multiplayer needs the downloadable PC version. Browsers cannot open network connections to other players on your network.", 5f); return; }
             if (On) { On = false; try { _i._udp.Close(); } catch (Exception) { } _i._udp = null; foreach (var p in _i._peers.Values) _i.Drop(p); _i._peers.Clear(); VitaUi.Toast("LAN multiplayer off.", 2.5f); return; }
             try
             {
@@ -194,7 +195,7 @@ namespace Vita
         public static void Register(ParticleSystem ps, float rate) { if (ps == null || rate <= 0f) return; _fixed.Add(new KeyValuePair<ParticleSystem, float>(ps, rate)); var em = ps.emission; em.rateOverTime = rate * Fx; }
         public static void Create(VitaGame g)
         {
-            _fixed.Clear(); _cap0.Clear(); _hidden.Clear(); _i = new GameObject("VITA_Quality").AddComponent<VitaQuality>(); _i._g = g; Level = Mathf.Clamp(PlayerPrefs.GetInt("vita_quality", g.IsVr ? 0 : 2), 0, 3);
+            _fixed.Clear(); _cap0.Clear(); _hidden.Clear(); _i = new GameObject("VITA_Quality").AddComponent<VitaQuality>(); _i._g = g; Level = Mathf.Clamp(PlayerPrefs.GetInt("vita_quality", g.IsVr ? 0 : Application.platform == RuntimePlatform.WebGLPlayer ? 1 : 2), 0, 3);
             _i._urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset; if (_i._urp) { _i._shadow0 = _i._urp.shadowDistance; _i._scale0 = _i._urp.renderScale; _i._msaa0 = _i._urp.msaaSampleCount; }
             var vol = FindFirstObjectByType<Volume>(); if (vol && vol.sharedProfile) { var prof = vol.profile; prof.TryGet(out _i._bloom); prof.TryGet(out _i._vig); if (_i._bloom) _i._bloom0 = _i._bloom.intensity.value; }      // a private copy of the profile, so nothing is saved back into the project
             _i._draws = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count"); _i._batches = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Batches Count"); _i._tris = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");

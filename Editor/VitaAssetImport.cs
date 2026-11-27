@@ -150,6 +150,35 @@ namespace Vita.EditorTools
             catch (Exception e) { File.WriteAllText(res, "result Exception\n" + e.Message + "\n"); }
         }
 
+        // Browser build for Unity Play. Gzip with a fallback so it runs on any web host, shaders that scripts look up by name are kept,
+        // and the build folder is zipped afterwards for upload. Writes Logs/webgl_result.txt.
+        [MenuItem("VITA/Build Web Game (Unity Play)")]
+        public static void BuildWebGL()
+        {
+            string res = Path.Combine(Root, "Logs", "webgl_result.txt");
+            try
+            {
+                File.WriteAllText(res, "started " + DateTime.Now.ToString("HH:mm:ss") + "\n");
+                var so = new SerializedObject(UnityEngine.Rendering.GraphicsSettings.GetGraphicsSettings()); var arr = so.FindProperty("m_AlwaysIncludedShaders"); int added = 0;
+                foreach (var n in new[] { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Unlit", "Universal Render Pipeline/Particles/Unlit", "Universal Render Pipeline/Particles/Lit", "Sprites/Default", "UI/Default" })
+                {
+                    var sh = Shader.Find(n); if (sh == null) continue; bool has = false; for (int i = 0; i < arr.arraySize; i++) if (arr.GetArrayElementAtIndex(i).objectReferenceValue == sh) has = true;
+                    if (!has) { arr.InsertArrayElementAtIndex(arr.arraySize); arr.GetArrayElementAtIndex(arr.arraySize - 1).objectReferenceValue = sh; added++; }
+                }
+                so.ApplyModifiedPropertiesWithoutUndo();
+                PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip; PlayerSettings.WebGL.decompressionFallback = true; PlayerSettings.WebGL.dataCaching = true;
+                PlayerSettings.WebGL.memorySize = 512; PlayerSettings.WebGL.maximumMemorySize = 4096; PlayerSettings.WebGL.memoryGrowthMode = WebGLMemoryGrowthMode.Geometric;
+                PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly; PlayerSettings.runInBackground = false;
+                string dir = Path.GetFullPath(Path.Combine(Root, "..", "_build", "VITA_Web")); if (Directory.Exists(dir)) Directory.Delete(dir, true); Directory.CreateDirectory(dir);
+                var opt = new BuildPlayerOptions { scenes = new[] { Hospital }, locationPathName = dir, target = BuildTarget.WebGL, options = BuildOptions.None };
+                var rep = BuildPipeline.BuildPlayer(opt); var sm = rep.summary;
+                
+                var errs = new System.Text.StringBuilder(); foreach (var st in rep.steps) foreach (var m in st.messages) if (m.type == LogType.Error || m.type == LogType.Exception) errs.AppendLine(m.content.Split('\n')[0]);
+                File.AppendAllText(res, "result " + sm.result + "\nerrors " + sm.totalErrors + "\nwarnings " + sm.totalWarnings + "\nshaders added " + added + "\nsize MB " + (sm.totalSize / 1048576) + "\nseconds " + (int)sm.totalTime.TotalSeconds + "\npath " + dir + "\n" + errs + "finished\n");
+            }
+            catch (Exception e) { File.AppendAllText(res, "result Exception\n" + e + "\nfinished\n"); }
+        }
+
         [MenuItem("VITA/Set Up Asset Packs")]
         public static void SetupPacks()
         {
