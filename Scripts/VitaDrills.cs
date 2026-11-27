@@ -47,6 +47,7 @@ namespace Vita
 
         public static bool Active { get { return _i != null && _i._cv != null; } }
         public static int Count { get { return Sets.Length; } }
+        public static void Shut() { if (_i != null && _i._cv) _i.Close(); }
         public static void Run(VitaGame g, int set, Action done)
         {
             if (_i == null) _i = new GameObject("VITA_Drills").AddComponent<VitaDrills>(); if (_i._cv) Destroy(_i._cv);
@@ -170,6 +171,19 @@ namespace Vita
             {
                 p.TeleportTo(kp + Vector3.up * 0.3f, 0f); yield return new WaitForSeconds(0.5f); p.Look(kl); yield return new WaitForSeconds(6f); _log.AppendLine("outdoor: " + VitaOutdoor.Counts + "; map: " + VitaNav.MapState + "; room fill outside " + VitaLights.Amb.ToString("0.00")); yield return Shot("q07_fountain");
                 var to = kl - kp; to.y = 0; p.TeleportTo(kp + to * 0.55f + Vector3.up * 0.3f, 0f); yield return new WaitForSeconds(0.4f); p.Look(kl + Vector3.up * 1.5f); yield return new WaitForSeconds(2.5f); yield return Shot("q08_fountain_close");
+            }
+            // teleport audit: every destination the menus offer. A landing passes when you end up standing within 2 m of the spot, on a floor, half a second later.
+            if (p)
+            {
+                var dests = VitaNav.Destinations(); int bad = 0;
+                foreach (var kv in dests)
+                {
+                    Vector3 want; try { want = kv.Value(); } catch (Exception e) { bad++; _log.AppendLine("teleport FAIL " + kv.Key + ": " + e.Message); continue; }
+                    yield return new WaitForSeconds(0.5f); var at = p.transform.position; var flat = at - want; flat.y = 0; bool floor = Physics.Raycast(at + Vector3.up * 0.5f, Vector3.down, 3f, ~0, QueryTriggerInteraction.Ignore);
+                    if (flat.magnitude > 2f || Mathf.Abs(at.y - want.y) > 1.5f || !floor) { bad++; _log.AppendLine("teleport FAIL " + kv.Key + ": wanted " + want.ToString("0.0") + " landed " + at.ToString("0.0") + (floor ? "" : " no floor under you")); }
+                }
+                _log.AppendLine("teleport: " + (dests.Count - bad) + " of " + dests.Count + " destinations land correctly");
+                _g.ToMenu(); yield return new WaitForSeconds(0.6f); p.TeleportTo(p.transform.position - p.transform.forward * 6f, 0f); yield return new WaitForSeconds(0.6f); _log.AppendLine("walked away, menu clean: " + VitaGame.MenuClean);
             }
             _log.AppendLine("errors: " + _errs); _log.AppendLine("finished in " + (Time.realtimeSinceStartup - t0).ToString("0") + " s"); System.IO.File.WriteAllText("Logs/quick.txt", _log.ToString());
             VitaTour.Running = false; _g.ToMenu();

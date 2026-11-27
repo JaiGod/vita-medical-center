@@ -69,7 +69,7 @@ namespace Vita
             Btn("FRONT ENTRANCE", 480, 300, 440, 130, Blue, () => { Vector3 p, q; if (VitaCrowd.TryMap(103.7f, -10f, out p) && VitaCrowd.TryMap(103.7f, 0f, out q)) Go(p, q); });
             for (int k = 0; k < Mathf.Min(4, VitaFloors.Count); k++) { int fl = k; Btn("LEVEL " + (k + 1), -540 + k * 360, 140, 330, 130, Blue, () => Go(VitaFloors.Pad(fl) + (VitaFloors.LookAt(fl) - VitaFloors.Pad(fl)).normalized * 2.5f, VitaFloors.LookAt(fl))); }
             Btn("PARK AND PORTALS", -360, -20, 680, 130, Blue, () => { Vector3 p, l; if (VitaPacks.PortalView(out p, out l)) Go(p, l); });
-            Btn("TRAUMA BAY", 360, -20, 680, 130, Blue, () => { var sp = GameObject.Find("SPAWN_Menu"); if (sp) { Close(); _g.ToMenu(); } });
+            Btn("TRAUMA BAY", 360, -20, 680, 130, Blue, () => { Vector3 p, q; if (VitaCrowd.TryMap(119.1f, 34.4f, out p) && VitaCrowd.TryMap(119.1f, 37f, out q)) Go(p, q); });
             int n = VitaRooms.I != null ? VitaRooms.I.rooms.Count : 0;
             if (n > 0)
             {

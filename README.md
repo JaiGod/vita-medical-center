@@ -35,9 +35,9 @@ An elevator connects the levels: stand on the glowing pad, or pick a floor on th
 
 ## Controls
 
-**Desktop:** WASD to move, mouse to look, click to use. `O` settings, `N` directions, `Tab` full map, `,` and `.` dim or brighten the hallway lights, `F3` performance panel, `F6` multiplayer, `Page Up` / `Page Down` at an elevator.
+**Desktop:** WASD to move, mouse to look, click to use. `M` back to the training menu from anywhere, `T` teleport (named places and every room), `O` settings, `N` directions, `Tab` full map, `,` and `.` dim or brighten the hallway lights, `F3` performance panel, `F6` multiplayer, `Page Up` / `Page Down` at an elevator.
 
-**Headset:** thumbstick to move, trigger to use, `B` or left-stick click for the headset menu (info, teleport, settings, help).
+**Headset:** thumbstick to move, trigger to use, `Y` or the menu button to return to the training menu, `B` or left-stick click for the headset menu (info, teleport, settings, help).
 
 **Lighting:** hallway lights have five levels (Off, Night, Dim, Normal, Bright) and three colours (Warm, Neutral, Cool), set from Settings. They also dim behind the main menu.
 

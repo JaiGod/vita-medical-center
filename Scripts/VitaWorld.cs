@@ -72,6 +72,20 @@ namespace Vita
             else { _miniRt.anchorMin = _miniRt.anchorMax = new Vector2(1, 1); _miniRt.pivot = new Vector2(1, 1); _miniRt.anchoredPosition = new Vector2(-30, -30); _miniRt.sizeDelta = new Vector2(280, 280); _map.orthographicSize = 16f; _map.farClipPlane = 6f; }
         }
 
+        List<KeyValuePair<string, System.Func<Vector3>>> _tp;
+        // Every teleport destination, each with the action that takes you there. The action returns the spot your feet should land on, so the self-check can verify it.
+        public static List<KeyValuePair<string, System.Func<Vector3>>> Destinations()
+        {
+            var l = new List<KeyValuePair<string, System.Func<Vector3>>>(); var g = VitaGame.I; if (g == null) return l;
+            System.Action<string, System.Func<Vector3>> add = (n, f) => l.Add(new KeyValuePair<string, System.Func<Vector3>>(n, f));
+            add("Training menu", () => { g.ToMenu(); return VitaGame.Head ? new Vector3(VitaGame.Head.position.x, GameObject.Find("SPAWN_Menu").transform.position.y, VitaGame.Head.position.z) : Vector3.zero; });
+            System.Action<string, float, float, float, float> map = (n, x, y, lx, ly) => add(n, () => { Vector3 p, q; if (!VitaCrowd.TryMap(x, y, out p) || !VitaCrowd.TryMap(lx, ly, out q)) throw new System.Exception("map point not found"); g.TeleportTo(p, q); return p; });
+            map("Main lobby", 99f, 7.7f, 99f, 12f); map("Front entrance (outside)", 103.7f, -10f, 103.7f, 0f); map("Trauma 1", 119.1f, 34.4f, 119.1f, 37f);
+            for (int k = 0; k < Mathf.Min(4, VitaFloors.Count); k++) { int fl = k; add("Level " + (k + 1) + (k == 0 ? "  (ground floor elevator)" : k == 1 ? "  (ward)" : k == 2 ? "  (surgery and ICU)" : "  (children)"), () => { var pad = VitaFloors.Pad(fl); var look = VitaFloors.LookAt(fl); var p = pad + (look - pad).normalized * 2.5f; g.TeleportTo(p, look); return p; }); }
+            add("Park, fountain and portals", () => { Vector3 p, q; if (!VitaPacks.PortalView(out p, out q)) throw new System.Exception("park not found"); g.TeleportTo(p, q); return p; });
+            if (VitaRooms.I != null) foreach (var r in VitaRooms.I.rooms) { var room = r; add(room.n, () => { var p = VitaRooms.SafeSpot(room); g.TeleportTo(p, p + Vector3.forward); return p; }); }
+            return l;
+        }
         public void TestRoute(int i) { if (i >= 0 && i < _places.Count) Go(i); }
         void Go(int i) { _target = i; _dest = _places[i].Value; _next = 0; PanelOpen = false; }
 
@@ -97,15 +111,21 @@ namespace Vita
                 Key[] ks = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9 };
                 for (int i = 0; i < _places.Count && i < 9; i++) if (kb[ks[i]].wasPressedThisFrame) Go(i);
             }
-            else if (TeleportOpen && VitaRooms.I != null)
+            else if (TeleportOpen)
             {
-                var rs = VitaRooms.I.rooms; int pages = (rs.Count + 8) / 9; if (kb.pageDownKey.wasPressedThisFrame || kb.rightBracketKey.wasPressedThisFrame) _page = (_page + 1) % pages; if (kb.pageUpKey.wasPressedThisFrame || kb.leftBracketKey.wasPressedThisFrame) _page = (_page + pages - 1) % pages;
-                var sb = new System.Text.StringBuilder(string.Format("<b>TELEPORT TO A ROOM</b>   page {0} / {1}   [ ] change page, [T] close\n", _page + 1, pages));
+                // one list for every place you can jump to: the named places first, then every room
+                if (_tp == null || _tp.Count == 0) _tp = Destinations();
+                int pages = Mathf.Max(1, (_tp.Count + 8) / 9); if (kb.pageDownKey.wasPressedThisFrame || kb.rightBracketKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame) _page = (_page + 1) % pages; if (kb.pageUpKey.wasPressedThisFrame || kb.leftBracketKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame) _page = (_page + pages - 1) % pages;
+                var sb = new System.Text.StringBuilder(string.Format("<b>TELEPORT</b>   page {0} / {1}\n<size=22>Number: go there.   Left / Right arrow: change page.   T: close.</size>\n", _page + 1, pages));
                 Key[] ks = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9 };
-                for (int i = 0; i < 9 && _page * 9 + i < rs.Count; i++)
+                for (int i = 0; i < 9 && _page * 9 + i < _tp.Count; i++)
                 {
-                    var r = rs[_page * 9 + i]; sb.AppendFormat("[{0}] {1}{2}\n", i + 1, r.n, r.seen ? "  <color=#33ff66>visited</color>" : "");
-                    if (kb[ks[i]].wasPressedThisFrame && VitaCar.Current == null) { _p.TeleportTo(VitaRooms.SafeSpot(r), _p.cam.transform.eulerAngles.y); TeleportOpen = false; PanelOpen = false; }
+                    var it = _tp[_page * 9 + i]; sb.AppendFormat("[{0}] {1}\n", i + 1, it.Key);
+                    if (kb[ks[i]].wasPressedThisFrame)
+                    {
+                        if (VitaCar.Current != null) { VitaUi.Toast("Get out of the car first (G), then teleport.", 3f); }
+                        else { it.Value(); TeleportOpen = false; PanelOpen = false; VitaUi.Toast("<color=#9fd0ff>" + it.Key + "</color>", 2f); }
+                    }
                 }
                 _panel.text = sb.ToString();
             }

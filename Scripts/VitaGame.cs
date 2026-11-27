@@ -476,11 +476,16 @@ namespace Vita
             if (IntroOn) _hud.text = ""; if (Busy) return;
             if (mode == Mode.Menu)
             {
-                _hud.text = _vr ? "Point at a button and pull the trigger, or say \"training bleeding\", \"certification\"." :
-                    "Click to start.  WASD move, mouse look, click to use.\n[1] Bleeding  [2] Allergy  [3] Choking  [6] CPR + AED  [4] Certification  [7] Full shift: all four in a row  [5] Analytics  [F9] auto play\n[V] ask VITA  [N] directions  [T] teleport  [G] car  [P] view  [Z] sit  [B] dance  [O] settings";
+                _hud.text = _vr ? "Point at a card and pull the trigger.  Y or the menu button: back to this board.  B: headset menu." :
+                    "Click to start.  WASD move, mouse look, click to use.\n[1] Bleeding  [2] Allergy  [3] Choking  [6] CPR + AED  [4] Certification  [7] Full shift: all four in a row  [5] Analytics  [F9] auto play\n[M] training menu  [V] ask VITA  [N] directions  [T] teleport  [G] car  [P] view  [Z] sit  [B] dance  [O] settings";
                 if (kb != null && !VitaNav.PanelOpen && !VitaRooms.Talking && !VitaTour.Running)
                 {
                     if (kb.f9Key.wasPressedThisFrame && !_autoRunning && !_vr) { StartAuto(); return; }
+                }
+                // M on the keyboard, or the menu / Y button on the left controller, brings you straight back to this board from anywhere in the hospital
+                if (mDown && !VitaTour.Running && !MenuClean) { VitaDrills.Shut(); GoMenu(); VitaUi.Toast("Training menu", 1.5f); return; }
+                if (kb != null && !VitaNav.PanelOpen && !VitaRooms.Talking && !VitaTour.Running)
+                {
                     if (kb.digit1Key.wasPressedThisFrame) Begin(Mode.Training, Scn.Hemorrhage); else if (kb.digit2Key.wasPressedThisFrame) Begin(Mode.Training, Scn.Anaphylaxis);
                     else if (kb.digit3Key.wasPressedThisFrame) Begin(Mode.Training, Scn.Choking); else if (kb.digit4Key.wasPressedThisFrame) Begin(Mode.Certification, (Scn)_rng.Next(4));
                     else if (kb.digit5Key.wasPressedThisFrame) GoDebrief(); else if (kb.digit6Key.wasPressedThisFrame) Begin(Mode.Training, Scn.CPR); else if (kb.digit7Key.wasPressedThisFrame) StartShift(Mode.Training);
