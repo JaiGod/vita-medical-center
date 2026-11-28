@@ -5,7 +5,8 @@
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <title>Unity Web Player | VITA Medical Center VR</title>
     <style>html,body{margin:0;background:#0b1620;color:#cfe;font-family:sans-serif;text-align:center}#unity-container{position:relative;width:960px;margin:20px auto}#unity-loading-bar{display:none;position:absolute;left:0;right:0;top:45%}#unity-progress-bar-empty{width:60%;height:14px;margin:12px auto;background:#223;border-radius:7px}#unity-progress-bar-full{width:0;height:14px;background:#2ad;border-radius:7px}#unity-warning{position:absolute;left:50%;top:5%;transform:translate(-50%);z-index:2;display:none}#unity-fullscreen-button{cursor:pointer;width:38px;height:38px;float:right;background:#2ad;border-radius:6px}#unity-footer{height:40px;line-height:40px;text-align:left}#unity-logo,#unity-logo-title-footer{display:none}</style>
-  </head>
+  <style id="fit">html,body{width:100%;height:100%;overflow:hidden;margin:0}#unity-container{position:fixed!important;inset:0;width:100%!important;height:100%!important;margin:0!important}#unity-canvas{width:100%!important;height:100%!important;display:block}#unity-footer{display:none!important}</style>
+</head>
   <body>
     <div id="unity-container" class="unity-desktop">
       <canvas id="unity-canvas" width=960 height=600 tabindex="-1"></canvas>
@@ -103,8 +104,8 @@
 
       } else {
         // Desktop style: Render the game canvas in a window that can be maximized to fullscreen:
-        canvas.style.width = "960px";
-        canvas.style.height = "600px";
+        canvas.style.width = "100%";
+        canvas.style.height = "100%";
       }
 
       document.querySelector("#unity-loading-bar").style.display = "block";
